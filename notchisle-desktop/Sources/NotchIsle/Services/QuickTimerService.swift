@@ -71,6 +71,9 @@ final class QuickTimerService: BaseFeatureService {
         return max(0, Int(endAt.timeIntervalSinceNow.rounded(.up)))
     }
 
+    /// 本轮总时长（用于进度环）。
+    public var totalSeconds: Int { (durationMinutes ?? 0) * 60 }
+
     /// mm:ss caption for the island slot.
     public var caption: String {
         let s = remainingSeconds

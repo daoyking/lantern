@@ -135,13 +135,15 @@ struct DynamicIslandFace: View {
     /// balanced around the notch instead of crowding one corner.
     private var idleWing: some View {
         HStack(spacing: 0) {
-            // Left wing: the clock, alone.
-            HStack(spacing: 0) {
+            // 左翼：时间 + CPU/内存（Sapphire 刘海栏左组）
+            HStack(spacing: 9) {
                 if showTime {
                     Text(Self.timeFormatter.string(from: service.now))
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundColor(.white)
                 }
+                if enabledSlots.contains(.cpu) { barChip(.cpu) }
+                if enabledSlots.contains(.memory) { barChip(.memory) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 14)
@@ -151,8 +153,10 @@ struct DynamicIslandFace: View {
             // The real notch occupies the middle of the slab.
             Color.clear.frame(width: 184)
 
-            // Right wing: date and weather.
-            HStack(spacing: 7) {
+            // 右翼：电量 / 网速 / 天气 / 日期（Sapphire 刘海栏右组）
+            HStack(spacing: 9) {
+                if enabledSlots.contains(.battery) { barChip(.battery) }
+                if enabledSlots.contains(.network) { barChip(.network) }
                 if showDate {
                     Text(Self.dateFormatter.string(from: service.now))
                         .font(.system(size: 10))
@@ -178,6 +182,16 @@ struct DynamicIslandFace: View {
             .onTapGesture { service.toggleExpanded() }
         }
         .animation(.snappy(duration: 0.3), value: service.weatherTempC)
+    }
+
+    /// 刘海栏里的小指标：图标 + 数值，10pt，紧贴时间/日期。
+    private func barChip(_ slot: IslandSlot) -> some View {
+        HStack(spacing: 3) {
+            chipIcon(slot)
+            chipValue(slot)
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 
     // MARK: - Expanded: 横向舞台（音乐 / 天气 / 日历 / 专注）
@@ -342,31 +356,70 @@ struct DynamicIslandFace: View {
 
     @ViewBuilder
     private var stageFocus: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             if focus.endAt != nil {
-                Text(Self.countdown(seconds: focus.remainingSeconds))
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white)
-                    .monospacedDigit()
-                Text(L("island.stage.focusing", "专注进行中"))
-                    .font(.system(size: 10))
-                    .foregroundColor(.purple.opacity(0.9))
+                focusRing(
+                    progress: Double(focus.remainingSeconds) / Double(FocusService.sessionSeconds),
+                    time: Self.countdown(seconds: focus.remainingSeconds),
+                    title: L("island.stage.focusing", "专注进行中"),
+                    subtitle: L("island.stage.focusLeft", "25 分钟一轮 · 剩 \(max(1, focus.remainingSeconds / 60)) 分"),
+                    tint: .purple
+                )
             } else if timer.endAt != nil {
-                Text(Self.countdown(seconds: timer.remainingSeconds))
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                focusRing(
+                    progress: timer.totalSeconds > 0
+                        ? Double(timer.remainingSeconds) / Double(timer.totalSeconds)
+                        : 0,
+                    time: Self.countdown(seconds: timer.remainingSeconds),
+                    title: L("island.stage.timer", "计时进行中"),
+                    subtitle: L("island.stage.timerLeft", "倒计时结束会响铃提醒"),
+                    tint: .orange
+                )
+            } else {
+                focusRing(
+                    progress: 0,
+                    time: "--:--",
+                    title: L("island.stage.idle", "未在专注"),
+                    subtitle: L("island.stage.idleHint", "点一下开始 25 分钟专注"),
+                    tint: .white.opacity(0.28)
+                )
+                .contentShape(Rectangle())
+                .onTapGesture { focus.setRunning(true) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// 专注/计时进度环：46pt 圆环 + 中心倒计时，右侧标题与说明。
+    private func focusRing(progress: Double,
+                           time: String,
+                           title: String,
+                           subtitle: String,
+                           tint: Color) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            ZStack {
+                Circle()
+                    .stroke(Color.white.opacity(0.12), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: min(1, max(0, progress)))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(time)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundColor(.white)
                     .monospacedDigit()
-                Text(L("island.stage.timer", "计时进行中"))
+            }
+            .frame(width: 46, height: 46)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.white.opacity(0.9))
+                Text(subtitle)
                     .font(.system(size: 10))
-                    .foregroundColor(.orange.opacity(0.9))
-            } else {
-                Text("--:--")
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.3))
-                    .monospacedDigit()
-                Text(L("island.stage.idle", "未在专注"))
-                    .font(.system(size: 10))
-                    .foregroundColor(.white.opacity(0.4))
+                    .foregroundColor(.white.opacity(0.45))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -399,7 +452,7 @@ struct DynamicIslandFace: View {
     private var expandedContent: some View {
         VStack(spacing: 10) {
             stageStrip
-            chipRow
+            // 指标 chip 已移到刘海栏左右两翼（Sapphire 的「刘海栏项目」做法）。
             // 可选数据面板：仅在槽位开启且有数据时出现（高度由
             // DynamicIslandService.expandedSize 同步加高）。
             if showSports, !sports.panelMatches.isEmpty {

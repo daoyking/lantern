@@ -33,7 +33,7 @@ public final class DynamicIslandService: BaseFeatureService {
     /// (~150pt) that hosts the row, centred like the notch itself. Constant
     /// width keeps the idle look stable whether or not weather is available.
     private static var compactSize: CGSize {
-        CGSize(width: 460, height: notchHeight)
+        CGSize(width: 520, height: notchHeight)
     }
     private static let topInset: CGFloat = 0   // flush with the top edge
 
@@ -43,7 +43,7 @@ public final class DynamicIslandService: BaseFeatureService {
     static let stageHeight: CGFloat = 92
 
     private var expandedSize: CGSize {
-        var height = Self.notchHeight + Self.stageHeight + 48
+        var height = Self.notchHeight + Self.stageHeight + 24
         if sportsSectionVisible { height += 104 }
         if financeSectionVisible { height += 96 }
         return CGSize(width: Self.expandedWidth, height: height)
