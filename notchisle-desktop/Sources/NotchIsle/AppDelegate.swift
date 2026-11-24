@@ -104,6 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        // 调试用：NOTCHISLE_OPEN_PANEL=1 时打开菜单面板（无头验证布局）
+        if ProcessInfo.processInfo.environment["NOTCHISLE_OPEN_PANEL"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                NotificationCenter.default.post(name: .lanternTogglePanel, object: nil)
+            }
+        }
+
         // 调试用：NOTCHISLE_OPEN_SETTINGS=1 时直接打开设置窗口（无头验证布局）
         if ProcessInfo.processInfo.environment["NOTCHISLE_OPEN_SETTINGS"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -177,12 +184,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Anchor below the status item when available; the pure helper
         // guarantees the result stays inside `visible` (off-screen regression).
-        let buttonWindow = statusItemController.statusItemWindow
-        let origin = PanelLayout.origin(
-            in: visible,
-            anchorMidX: buttonWindow?.frame.midX,
-            anchorMinY: buttonWindow?.frame.minY
-        )
+        // 状态栏按钮的 window 在 macOS 27 上返回的是一个位于 (0,0) 的假窗口
+        // （midX=7.5），拿它当锚点会把面板甩到屏幕最左侧。菜单栏图标固定在
+        // 右侧，直接右对齐 + 顶部留 8pt 更稳。
+        let origin = PanelLayout.origin(in: visible)
 
         let contentRect = NSRect(origin: origin, size: panelSize)
         let hostingView = NSHostingView(rootView: MenuPanelView())

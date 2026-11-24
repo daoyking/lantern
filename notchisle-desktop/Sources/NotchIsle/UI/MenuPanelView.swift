@@ -26,11 +26,11 @@ struct MenuPanelView: View {
 
             panelFooter
         }
-        .frame(width: 380, height: 460)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(width: PanelLayout.panelSize.width, height: PanelLayout.panelSize.height)
+        .background(PanelSurface.background)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(PanelSurface.border, lineWidth: 1)
         )
         .preferredColorScheme(.dark)
@@ -123,17 +123,19 @@ struct MenuPanelView: View {
     // MARK: - Tab Bar
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
             ForEach(FeatureGroup.allCases, id: \.self) { group in
                 TabButton(
                     isSelected: selectedTab == group,
                     icon: group.icon,
                     label: group.shortLabel
                 ) {
-                    selectedTab = group
+                    withAnimation(.easeOut(duration: 0.15)) { selectedTab = group }
                 }
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(PanelSurface.tabBarBackground)
         .overlay(
@@ -293,21 +295,19 @@ struct TabButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
+            HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                 Text(label)
-                    .font(.system(size: 9, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
             }
-            .foregroundStyle(isSelected ? Color.white : PanelSurface.secondary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 2)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .foregroundStyle(isSelected ? PanelSurface.accent : PanelSurface.secondary)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(isSelected ? PanelSurface.selectedTabBackground : Color.clear)
             }
             .scaleEffect(isSelected ? 1.0 : 0.98)
@@ -345,7 +345,7 @@ struct FeatureRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(feature.displayName)
-                        .font(.subheadline.weight(.medium))
+                        .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(PanelSurface.primary)
 
                     // Lock = this needs a macOS permission the user hasn't granted.
@@ -380,7 +380,7 @@ struct FeatureRow: View {
                     }
                 }
                 Text(feature.descriptionText)
-                    .font(.caption)
+                    .font(.system(size: 11.5))
                     .foregroundStyle(PanelSurface.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -408,14 +408,10 @@ struct FeatureRow: View {
                                requiredPermission?.humanReadableName ?? "")
                       : L("ui.runNow", "Run now"))
             } else {
-                Toggle(isOn: Binding(
+                SapphireSwitch(isOn: Binding(
                     get: { runtime.activeFeatures.contains(feature) },
                     set: { _ in runtime.toggle(feature) }
-                )) {
-                    EmptyView()
-                }
-                .toggleStyle(.switch)
-                .labelsHidden()
+                ))
             }
         }
         .padding(.vertical, 10)
@@ -559,25 +555,54 @@ struct ClipboardHistoryRow: View {
     }
 }
 
+// MARK: - Sapphire 开关
+
+/// Sapphire 的开关是 54×24 的扁胶囊（比系统 switch 更宽更扁）。
+/// 这里用 44×24 贴近面板信息密度，选中态填品牌蓝。
+struct SapphireSwitch: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                isOn.toggle()
+            }
+        } label: {
+            Capsule()
+                .fill(isOn ? PanelSurface.accent : Color.white.opacity(0.16))
+                .frame(width: 44, height: 24)
+                .overlay(alignment: isOn ? .trailing : .leading) {
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 18, height: 18)
+                        .padding(3)
+                        .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                }
+        }
+        .buttonStyle(.plain)
+        .contentShape(Capsule())
+    }
+}
+
 // MARK: - Panel Styling
 
 enum PanelSurface {
-    // Sapphire-style translucent surfaces: cards float as white-on-glass
-    // chips over the panel's ultraThinMaterial backdrop instead of opaque
-    // near-black blocks.
-    static var background: Color { Color.white.opacity(0.05) }
-    static var headerBackground: Color { Color.white.opacity(0.06) }
-    static var tabBarBackground: Color { Color.white.opacity(0.04) }
-    static var footerBackground: Color { Color.white.opacity(0.04) }
-    static var cardBackground: Color { Color.white.opacity(0.08) }
-    static var selectedTabBackground: Color { Color.white.opacity(0.14) }
+    // Sapphire 外壳配色（实测候选 #5B9EFF 为主色）：近黑底 + 白 6% 卡片 +
+    // 白 12% 描边，滑块/开关填充品牌蓝。
+    static var background: Color { Color(red: 0.09, green: 0.09, blue: 0.11) }
+    static var headerBackground: Color { Color(red: 0.11, green: 0.11, blue: 0.13) }
+    static var tabBarBackground: Color { Color(red: 0.10, green: 0.10, blue: 0.12) }
+    static var footerBackground: Color { Color(red: 0.11, green: 0.11, blue: 0.13) }
+    static var cardBackground: Color { Color.white.opacity(0.06) }
+    static var selectedTabBackground: Color { accent.opacity(0.18) }
     static var primary: Color { .white }
-    static var secondary: Color { .white.opacity(0.72) }
-    static var tertiary: Color { .white.opacity(0.45) }
-    static var accent: Color { .blue }
-    static var border: Color { .white.opacity(0.12) }
-    static var cardBorder: Color { .white.opacity(0.09) }
-    static var separator: Color { .white.opacity(0.1) }
+    static var secondary: Color { .white.opacity(0.60) }
+    static var tertiary: Color { .white.opacity(0.38) }
+    static var accent: Color { Color(red: 0.357, green: 0.620, blue: 1.0) } // #5B9EFF
+    static var accentAlt: Color { Color(red: 0.749, green: 0.482, blue: 1.0) } // #BF7BFF
+    static var border: Color { .white.opacity(0.10) }
+    static var cardBorder: Color { .white.opacity(0.08) }
+    static var separator: Color { .white.opacity(0.08) }
     static var title: Color { .white }
 }
 

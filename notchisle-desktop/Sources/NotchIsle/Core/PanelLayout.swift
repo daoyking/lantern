@@ -9,7 +9,9 @@ import AppKit
 #endif
 
 public enum PanelLayout {
-    public static let panelSize = CGSize(width: 360, height: 440)
+    /// 面板尺寸与 SwiftUI 根视图保持同源：视图用 PanelLayout.panelSize 定宽高，
+    /// 窗口也用它算 origin，避免 NSHostingView 自行撑窗口导致锚点偏移。
+    public static let panelSize = CGSize(width: 400, height: 520)
 
     /// Compute a panel origin guaranteed to be fully inside `visible`.
     ///
@@ -36,8 +38,8 @@ public enum PanelLayout {
         let maxX = max(visible.minX, visible.maxX - size.width)
         let maxY = max(visible.minY, visible.maxY - size.height)
 
-        var x = maxX
-        var y = maxY
+        var x = maxX - 8
+        var y = maxY - 8
 
         if let midX = anchorMidX {
             let anchored = midX - size.width / 2
