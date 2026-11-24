@@ -3,14 +3,18 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "灵屿 NotchIsle 中文官网（M1：落地页 / FAQ / 隐私政策）",
+  "description": "灵屿 NotchIsle 中文官网（M1：落地页 / FAQ / 隐私政策；M3：Hono + SQLite API）",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "api": "node server/index.js",
+    "test:api": "node --test server/test/api.test.js"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "gsap": "^3.13.0",
+    "hono": "^4.13.20",
     "lenis": "^1.3.4"
   },
   "devDependencies": {
