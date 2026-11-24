@@ -22,7 +22,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 readonly APP_NAME="NotchIsle"
 readonly BUNDLE_ID="me.lingyu.notchisle"
-readonly VERSION="$({ plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist 2>/dev/null || echo '0.1.0'; })-$({ plutil -extract CFBundleVersion raw -o - Resources/Info.plist 2>/dev/null || echo '1'; })"
+# 短版本号写在 Resources/Info.plist；build 号取 git 提交数，保证每次打包
+# 都有唯一版本（DMG 名与 App 内 CFBundleVersion 同步变化）。
+readonly SHORT_VERSION="$({ plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist 2>/dev/null || echo '0.1.0'; })"
+readonly BUILD_NUMBER="$({ git rev-list --count HEAD -- . 2>/dev/null || echo 1; })"
+readonly VERSION="${SHORT_VERSION}-${BUILD_NUMBER}"
 readonly TARGET="arm64-apple-macosx14.0"
 readonly SDK="$(xcrun --sdk macosx --show-sdk-path)"
 
