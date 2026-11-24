@@ -28,7 +28,7 @@ struct DynamicIslandFace: View {
     @ObservedObject var finance: FinanceWidgetService
     @AppStorage(DefaultsKey.islandShowTime.rawValue) private var showTime = true
     @AppStorage(DefaultsKey.islandShowDate.rawValue) private var showDate = false
-    @AppStorage(DefaultsKey.islandShowWeather.rawValue) private var showWeather = false
+    @AppStorage(DefaultsKey.islandShowWeather.rawValue) private var showWeather = true
     @AppStorage(DefaultsKey.islandShowMusic.rawValue) private var showMusic = false
     @AppStorage(DefaultsKey.islandShowNextEvent.rawValue) private var showNextEvent = false
     @AppStorage(DefaultsKey.islandShowGemini.rawValue) private var showGemini = false
@@ -180,11 +180,221 @@ struct DynamicIslandFace: View {
         .animation(.snappy(duration: 0.3), value: service.weatherTempC)
     }
 
+    // MARK: - Expanded: 横向舞台（音乐 / 天气 / 日历 / 专注）
+
+    /// Sapphire 展开态是横向舞台：四块小组件并排铺满，而不是竖排 hero。
+    private var stageStrip: some View {
+        HStack(alignment: .top, spacing: 0) {
+            stageMusic.frame(maxWidth: .infinity, alignment: .leading)
+            stageDivider
+            stageWeather.frame(maxWidth: .infinity, alignment: .leading)
+            stageDivider
+            stageCalendar.frame(maxWidth: .infinity, alignment: .leading)
+            stageDivider
+            stageFocus.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(height: DynamicIslandService.stageHeight - 8, alignment: .top)
+        .padding(.horizontal, 4)
+    }
+
+    private var stageDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.10))
+            .frame(width: 1)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 14)
+    }
+
+    // MARK: 音乐
+
+    @ViewBuilder
+    private var stageMusic: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.62, blue: 1.0),
+                                                      Color(red: 0.75, green: 0.48, blue: 1.0)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Image(systemName: "music.note")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
+                }
+                .frame(width: 38, height: 38)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(music.trackTitle ?? L("island.stage.noMusic", "未在播放"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(music.trackTitle == nil ? .white.opacity(0.45) : .white)
+                        .lineLimit(1)
+                    Text(music.trackArtist ?? L("island.stage.noMusicHint", "打开 Apple Music 或 Spotify"))
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.5))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 8) {
+                stageControl("backward.fill") { music.previousTrack() }
+                stageControl(music.isPlaying ? "pause.fill" : "play.fill") { music.playPause() }
+                stageControl("forward.fill") { music.nextTrack() }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func stageControl(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(.white.opacity(0.8))
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.white.opacity(0.10)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: 天气
+
+    @ViewBuilder
+    private var stageWeather: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let temp = service.weatherTempC {
+                    Text("\(Int(temp.rounded()))°")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white)
+                } else {
+                    Text("--°")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.35))
+                }
+                if let code = service.weatherCode {
+                    Image(systemName: IslandWeatherService.symbol(for: code))
+                        .font(.system(size: 17))
+                        .foregroundColor(.cyan)
+                }
+            }
+            if let code = service.weatherCode {
+                let cond = IslandWeatherService.condition(for: code)
+                Text(L(cond.key, cond.english))
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.55))
+            } else {
+                Text(showWeather ? L("island.stage.weatherWait", "正在获取天气…") : L("island.stage.weatherOff", "天气已在设置中关闭"))
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.4))
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: 日历
+
+    @ViewBuilder
+    private var stageCalendar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(Self.monthFormatter.string(from: service.now))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.white.opacity(0.85))
+
+            HStack(spacing: 0) {
+                ForEach(Array(Self.weekdaySymbols.enumerated()), id: \.offset) { index, day in
+                    Text(day)
+                        .font(.system(size: 8, weight: .medium))
+                        .foregroundColor(.white.opacity(0.35))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            // 本周（周一起）日期，今天高亮
+            HStack(spacing: 0) {
+                ForEach(Array(Self.weekDates(from: service.now).enumerated()), id: \.offset) { _, date in
+                    let isToday = Calendar.current.isDateInToday(date)
+                    Text("\(Calendar.current.component(.day, from: date))")
+                        .font(.system(size: isToday ? 12 : 10,
+                                      weight: isToday ? .bold : .regular))
+                        .foregroundColor(isToday ? .black : .white.opacity(0.65))
+                        .frame(width: 20, height: 20)
+                        .background(
+                            Circle().fill(isToday ? Color.white : Color.clear)
+                        )
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            if let event = calendar.nextEvent {
+                Text(event.title)
+                    .font(.system(size: 9.5))
+                    .foregroundColor(.white.opacity(0.5))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: 专注 / 计时
+
+    @ViewBuilder
+    private var stageFocus: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if focus.endAt != nil {
+                Text(Self.countdown(seconds: focus.remainingSeconds))
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+                    .monospacedDigit()
+                Text(L("island.stage.focusing", "专注进行中"))
+                    .font(.system(size: 10))
+                    .foregroundColor(.purple.opacity(0.9))
+            } else if timer.endAt != nil {
+                Text(Self.countdown(seconds: timer.remainingSeconds))
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+                    .monospacedDigit()
+                Text(L("island.stage.timer", "计时进行中"))
+                    .font(.system(size: 10))
+                    .foregroundColor(.orange.opacity(0.9))
+            } else {
+                Text("--:--")
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.3))
+                    .monospacedDigit()
+                Text(L("island.stage.idle", "未在专注"))
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.4))
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private static func countdown(seconds: Int) -> String {
+        let m = seconds / 60, s = seconds % 60
+        return String(format: "%02d:%02d", m, s)
+    }
+
+    private static let monthFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_Hans_CN")
+        f.dateFormat = "M月"
+        return f
+    }()
+
+    private static let weekdaySymbols = ["一", "二", "三", "四", "五", "六", "日"]
+
+    /// 本周一至周日（周一为一周起点）
+    private static func weekDates(from date: Date) -> [Date] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.firstWeekday = 2
+        let start = cal.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
     // MARK: - Expanded: hero + chip row (Sapphire notch-hub layout)
 
     private var expandedContent: some View {
         VStack(spacing: 10) {
-            hero
+            stageStrip
             chipRow
             // 可选数据面板：仅在槽位开启且有数据时出现（高度由
             // DynamicIslandService.expandedSize 同步加高）。

@@ -37,14 +37,16 @@ public final class DynamicIslandService: BaseFeatureService {
     }
     private static let topInset: CGFloat = 0   // flush with the top edge
 
-    /// Expanded hub: one glass card in the Sapphire notch-hub style — hero
-    /// zone (music or clock) over a scrolling chip row, plus the optional
-    /// sports / finance sections (extra height only while data exists).
+    /// Expanded hub: Sapphire 的横向舞台（音乐 / 天气 / 日历 / 专注 四块并排），
+    /// 下方是指标 chip 行与可选的体育 / 财经面板。
+    static let expandedWidth: CGFloat = 1000
+    static let stageHeight: CGFloat = 108
+
     private var expandedSize: CGSize {
-        var height = Self.notchHeight + 88
+        var height = Self.notchHeight + Self.stageHeight + 60
         if sportsSectionVisible { height += 104 }
         if financeSectionVisible { height += 96 }
-        return CGSize(width: 340, height: height)
+        return CGSize(width: Self.expandedWidth, height: height)
     }
 
     /// Sports section shows while its slot is on AND the scoreboard has
@@ -129,24 +131,37 @@ public final class DynamicIslandService: BaseFeatureService {
     // MARK: - Public API (wired from the island face)
 
     public func toggleExpanded() {
-        // Defer out of the current display cycle. Changing the panel frame
-        // while SwiftUI is invalidating safe area inside the same transaction
-        // reenters AppKit's constraint pass (_postWindowNeedsUpdateConstraints
-        // throws from the display-cycle layout observer) and aborts the app.
+        // AppKit 不允许“内容换树”和“窗口改尺寸”发生在同一个 layout pass：
+        // NSHostingView 会在 windowDidLayout 里反过来 setFrame，与手动
+        // setFrame 互相触发，最后以 “more Update Constraints passes than
+        // views” 抛异常退出。因此分两步：先改窗口尺寸（内容还是旧的、
+        // 便宜的树），下一拍再换内容；收起时顺序相反。
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                self.expanded.toggle()
+            if self.expanded {
+                withAnimation(.snappy(duration: 0.22)) { self.expanded = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
+                    self?.applyPanelFrame(expanded: false)
+                }
+            } else {
+                self.applyPanelFrame(expanded: true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
+                    guard let self else { return }
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                        self.expanded = true
+                    }
+                }
             }
-            self.resizePanel()
         }
     }
 
     /// Grow/shrink the panel around its centre-x with the top edge pinned,
     /// so the visual pill morphs in place instead of drifting.
-    private func resizePanel() {
+    private func resizePanel() { applyPanelFrame(expanded: expanded) }
+
+    private func applyPanelFrame(expanded target: Bool) {
         guard let panel, let screen = NSScreen.main else { return }
-        let size = expanded ? expandedSize : Self.compactSize
+        let size = target ? expandedSize : Self.compactSize
         let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height - Self.topInset,
@@ -182,10 +197,16 @@ public final class DynamicIslandService: BaseFeatureService {
         p.hidesOnDeactivate = false
         p.level = .statusBar
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        p.contentView = NSHostingView(
+        let hosting = NSHostingView(
             rootView: DynamicIslandFace(service: self)
                 .environment(\.colorScheme, .dark)
         )
+        // 关键：不要让 SwiftUI 按内容自动改窗口尺寸。展开/收起完全由
+        // resizePanel() 控制；否则 NSHostingView 会在 windowDidLayout 里
+        // 反过来 setFrame，与我们手动改 frame 互相打架，触发
+        // “more Update Constraints passes than views” 的 AppKit 异常。
+        hosting.sizingOptions = []
+        p.contentView = hosting
         panel = p
     }
 

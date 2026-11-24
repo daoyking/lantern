@@ -92,7 +92,7 @@ struct MenuPanelView: View {
             .help(L("agent.title", "岛灵"))
 
             Button {
-                showSettings = true
+                NotificationCenter.default.post(name: .notchisleOpenSettings, object: nil)
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 12, weight: .medium))
@@ -280,6 +280,7 @@ extension Notification.Name {
     /// Posted when the panel's close button / Esc is pressed; AppDelegate
     /// listens and calls hidePanel().
     static let lanternClosePanel = Notification.Name("lanternClosePanel")
+    static let notchisleOpenSettings = Notification.Name("notchisleOpenSettings")
 }
 
 // MARK: - Supporting Views

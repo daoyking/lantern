@@ -130,6 +130,10 @@ build() {
         Sources/NotchIsle/UI/MenuPanelView.swift
         Sources/NotchIsle/UI/OnboardingView.swift
         Sources/NotchIsle/UI/SettingsView.swift
+        Sources/NotchIsle/UI/Shell/ShellTheme.swift
+        Sources/NotchIsle/UI/Shell/ShellComponents.swift
+        Sources/NotchIsle/UI/Shell/SettingsWindowView.swift
+        Sources/NotchIsle/UI/Shell/SettingsWindowController.swift
     )
 
     local file_map="$obj_dir/output-file-map.json"

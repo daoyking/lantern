@@ -61,6 +61,11 @@ class StatusItemController {
             let menu = NSMenu()
             menu.addItem(NSMenuItem(title: MenuItemLabel.togglePanel,
                                     action: #selector(togglePanel), keyEquivalent: ""))
+            let settingsItem = NSMenuItem(title: L("ui.settings", "设置…"),
+                                          action: #selector(openSettings),
+                                          keyEquivalent: ",")
+            settingsItem.target = self
+            menu.addItem(settingsItem)
             menu.addItem(NSMenuItem.separator())
             let quit = NSMenuItem(title: MenuItemLabel.quit,
                                   action: #selector(NSApp.terminate), keyEquivalent: "q")
@@ -78,6 +83,11 @@ class StatusItemController {
     @objc private func showContextMenu(_ recognizer: NSClickGestureRecognizer) {
         guard let button = recognizer.view, let menu = contextMenu else { return }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height), in: button)
+    }
+
+    /// 打开独立设置窗口
+    @objc func openSettings() {
+        appDelegate?.openSettingsWindow()
     }
 
     /// Toggle 面板可见性 —— 以真实窗口状态为准，不用持久化的默认值

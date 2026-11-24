@@ -24,6 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 应用面板窗口（懒加载）
     private var panelWindow: NSWindow?
 
+    /// 设置窗口控制器（懒加载）
+    private var settingsWindowController: SettingsWindowController?
+
+    /// 面板齿轮 → 打开设置窗口的通知
+    private var settingsObserver: Any?
+
     /// Global click monitor: dismiss the panel when clicking outside it.
     private var outsideClickMonitor: Any?
 
@@ -70,6 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.statusItemController.togglePanel()
         }
 
+        settingsObserver = NotificationCenter.default.addObserver(
+            forName: .notchisleOpenSettings,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.openSettingsWindow()
+        }
+
         // 注册服务实例到 FeatureRuntime
         registerServices()
         
@@ -82,6 +96,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Permissions.shared
         
         Logger.info("NotchIsle launched — Bundle: \(Bundle.main.bundleIdentifier ?? "unknown")")
+
+        // 调试用：NOTCHISLE_OPEN_ISLAND=1 时展开刘海舞台（无头验证布局）
+        if ProcessInfo.processInfo.environment["NOTCHISLE_OPEN_ISLAND"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+                DynamicIslandService.shared?.toggleExpanded()
+            }
+        }
+
+        // 调试用：NOTCHISLE_OPEN_SETTINGS=1 时直接打开设置窗口（无头验证布局）
+        if ProcessInfo.processInfo.environment["NOTCHISLE_OPEN_SETTINGS"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                self?.openSettingsWindow()
+            }
+        }
     }
     
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -97,6 +125,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
     
+    // MARK: - Settings
+
+    /// 打开独立设置窗口（对齐 Sapphire 的 950×949 窗口）
+    func openSettingsWindow() {
+        if settingsWindowController == nil {
+            settingsWindowController = SettingsWindowController()
+        }
+        settingsWindowController?.present()
+    }
+
     // MARK: - Private
     
     /// 注册所有 UserDefaults 默认值
@@ -458,7 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             (AppFeature.dynamicIslandShowDate, DefaultsKey.islandShowDate, false),
             (AppFeature.dynamicIslandShowMemory, DefaultsKey.islandShowMemory, true),
             (AppFeature.dynamicIslandShowNetwork, DefaultsKey.islandShowNetwork, true),
-            (AppFeature.dynamicIslandShowWeather, DefaultsKey.islandShowWeather, false),
+            (AppFeature.dynamicIslandShowWeather, DefaultsKey.islandShowWeather, true),
             (AppFeature.dynamicIslandShowMusic, DefaultsKey.islandShowMusic, false),
             (AppFeature.dynamicIslandShowNextEvent, DefaultsKey.islandShowNextEvent, false),
             (AppFeature.dynamicIslandShowGemini, DefaultsKey.islandShowGemini, false),
