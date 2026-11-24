@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "values": [
+    { "name": "lenis lerp", "group": "smooth-scroll", "value": 0.085, "source": "reference script.js Lenis init (structural reference)" },
+    { "name": "lenis anchor duration", "group": "smooth-scroll", "value": 1.2, "unit": "s", "source": "reference script.js scrollTo call" },
+    { "name": "lenis anchor offset", "group": "smooth-scroll", "value": -20, "unit": "px", "source": "reference script.js scrollTo call" },
+    { "name": "slot item height", "group": "slot-drum", "value": 90, "unit": "px", "source": "reference ITEM_HEIGHT" },
+    { "name": "slot accel start delay", "group": "slot-drum", "value": 650, "unit": "ms", "source": "reference getStepDelay first phase" },
+    { "name": "slot accel step", "group": "slot-drum", "value": 60, "unit": "ms per index", "source": "reference getStepDelay" },
+    { "name": "slot cruise delay", "group": "slot-drum", "value": 35, "unit": "ms", "source": "reference getStepDelay cruise phase" },
+    { "name": "slot decel exponent", "group": "slot-drum", "value": 2.3, "source": "reference Math.pow(decelFactor, 2.3)" },
+    { "name": "slot decel multiplier", "group": "slot-drum", "value": 2.5, "source": "reference getStepDelay" },
+    { "name": "slot initial wait", "group": "slot-drum", "value": 500, "unit": "ms", "source": "reference first setTimeout" },
+    { "name": "dock active viewport ratio", "group": "dock", "value": 0.333, "source": "reference innerHeight/3 active-section test" },
+    { "name": "entrance duration", "group": "scroll-animation", "value": 1.2, "unit": "s", "source": "reference featureSections ScrollTrigger" },
+    { "name": "entrance start text", "group": "scroll-animation", "value": "top 85%", "source": "reference ScrollTrigger start" },
+    { "name": "entrance start visual", "group": "scroll-animation", "value": "top 70%", "source": "reference ScrollTrigger start" },
+    { "name": "dark background", "group": "theme", "value": "#000000", "source": "user requirement" },
+    { "name": "dark card", "group": "theme", "value": "rgba(18,18,24,.65)", "source": "user requirement" },
+    { "name": "accent gradient dark", "group": "theme", "value": "#60a5fa->#a855f7->#ec4899", "source": "user requirement" },
+    { "name": "purple background", "group": "theme", "value": "#080612", "source": "user requirement" },
+    { "name": "purple accent", "group": "theme", "value": "#c084fc", "source": "user requirement" },
+    { "name": "light background", "group": "theme", "value": "#f8fafc", "source": "user requirement" },
+    { "name": "theme storage key", "group": "theme", "value": "notchisle-theme", "source": "user requirement" },
+    { "name": "github stars display", "group": "placeholder", "value": 0, "estimated": true },
+    { "name": "downloads display", "group": "placeholder", "value": 0, "estimated": true },
+    { "name": "contact email", "group": "placeholder", "value": "hello@notchisle.app", "estimated": true }
+  ]
+}

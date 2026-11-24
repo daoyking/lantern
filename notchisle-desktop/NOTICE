@@ -1,0 +1,15 @@
+灵屿 NotchIsle (NotchIsle)
+Copyright (C) 2026 NotchIsle contributors
+
+本产品是基于 Lantern（me.lantern.menubar）的 clean-room 复刻项目改造而来。
+Lantern 项目以 GNU General Public License v3.0（GPL-3.0）发布；
+灵屿 NotchIsle 沿用 GPL-3.0 许可证发布，完整的许可证文本见 LICENSE 文件。
+
+改造说明：
+- 灵屿 NotchIsle 在 Lantern 的架构（AppFeature / FeatureCatalog / FeatureRuntime /
+  BaseFeatureService / 灵动岛槽位体系）基础上，新增了以下功能：
+    1. circleSearch 一圈即搜（全局热键圈选屏幕区域，多模态 LLM 识别）
+    2. sportsLive 赛事实况（TheSportsDB / ESPN 数据源，灵动岛比分槽位）
+    3. financeWidget 行情小组件（腾讯行情 / Yahoo Chart 数据源，自选股走势）
+- 品牌、bundle id（me.lingyu.notchisle）与文案为灵屿 NotchIsle 所有改动。
+- 本项目不包含 Lantern 原始代码之外的第三方专有代码。

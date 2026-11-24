@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" class="no-js">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>常见问题 · 灵屿 NotchIsle</title>
+    <meta name="description" content="灵屿 NotchIsle 常见问题：产品是什么、系统要求、面容识别安全、亮度提升原理、安装激活、免费功能与授权转移等。" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <div id="theme-ambient" aria-hidden="true"></div>
+    <div id="dot-container" aria-hidden="true">
+      <div class="bg-dot-pattern"></div>
+      <div id="dot-spotlight"></div>
+    </div>
+    <div id="custom-cursor" aria-hidden="true"></div>
+
+    <header id="main-header" class="glass-strong">
+      <div class="header-inner">
+        <a class="brand" href="./index.html" aria-label="灵屿 NotchIsle 首页">
+          <svg class="brand-logo" width="30" height="30" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <rect x="13" y="3" width="14" height="6.5" rx="3.25" fill="currentColor" />
+            <circle cx="20" cy="6.2" r="1.3" fill="var(--bg)" />
+            <path d="M7 17c0-3.3 5.8-5 13-5s13 1.7 13 5v11c0 3.3-5.8 6-13 6S7 31.3 7 28V17Z" stroke="currentColor" stroke-width="2.4" opacity=".55" />
+            <circle cx="20" cy="23" r="3.4" fill="currentColor" opacity=".85" />
+          </svg>
+          <span>灵屿 <small>NotchIsle</small></span>
+        </a>
+        <nav class="header-nav" aria-label="主导航">
+          <a href="./index.html">功能</a>
+          <a href="./faq.html">常见问题</a>
+          <a href="./privacy.html">隐私政策</a>
+        </nav>
+        <div class="theme-switch" role="group" aria-label="主题切换">
+          <button type="button" data-theme-choice="dark" aria-pressed="true" title="深色主题" aria-label="深色主题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
+          <button type="button" data-theme-choice="light" aria-pressed="false" title="浅色主题" aria-label="浅色主题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          </button>
+          <button type="button" data-theme-choice="purple" aria-pressed="false" title="灵紫主题" aria-label="灵紫主题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 18h16L12 3Z"/><path d="M9 18h6"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <p class="eyebrow" data-hero>帮助中心</p>
+        <h1 data-hero>常见<span class="text-gradient">问题</span></h1>
+        <p data-hero>关于灵屿 NotchIsle 的安装、安全、功能与授权，这里先回答最常被问到的九个问题。没有找到答案？欢迎到 GitHub 社区留言。</p>
+      </section>
+
+      <section class="page-body">
+        <div class="faq-list" data-reveal="copy">
+          <details class="faq-item" open>
+            <summary>灵屿 NotchIsle 到底是什么？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>灵屿是一款围绕 MacBook 屏幕刘海打造的一体化效率工具。它把刘海扩展成一个常驻的「岛屿」，在其中提供 AI 代理、面容解锁、一圈即搜、实时赛况与行情、窗口磁吸、文件暂存、分应用音频、电池守护等几十项功能。</p>
+              <p>它安静地驻留在屏幕顶部，需要时随手呼出，不需要时几乎不占空间，也不打扰你正在做的事。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>对系统和机型有什么要求？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>灵屿面向带刘海的 MacBook 机型设计，同时兼容 Apple 芯片与 Intel 处理器。软件需要 macOS 14（Sonoma）或更新版本，安装包为通用二进制，首次启动会自动选择对应架构运行。</p>
+              <p>部分依赖神经网络的功能（如面容识别、岛灵 Live 的屏幕理解）在 Apple 芯片上表现更佳，因为它们会优先调用神经网络加速单元。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>面容识别安全吗？我的脸会被上传吗？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>面容解锁完全在本机运行，原始摄像头画面与识别特征都不会上传到任何服务器。识别凭证保存在 macOS 系统钥匙串中，与系统保存密码使用同一套加密保护。</p>
+              <p>内置的反欺骗模型会对照片、屏幕翻拍与面具做活体判断，对齐主流旗舰设备的二级生物识别安全标准，尽量降低被冒充解锁的风险。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>亮度提升是怎么做到的？会不会伤屏幕？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>日常使用中系统会为 SDR 内容保留一部分峰值亮度余量。灵屿的 HUD 亮度破限功能，是在硬件允许的安全范围内调用这部分余量，让屏幕在户外强光下更清晰，并非强行超频硬件。</p>
+              <p>长时间极限亮度仍会带来正常的发热与功耗，软件会结合温度与电量自动回落，避免持续高负载，正常使用不会缩短屏幕寿命。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>如何安装和激活？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>从官网或 GitHub 发布页下载 .dmg 安装包，打开后把灵屿拖入「应用程序」文件夹即可完成安装。首次启动会引导你授予辅助功能、屏幕录制等所需权限，每项权限都会说明用途，并可以随时在系统设置中撤回。</p>
+              <p>免费功能无需激活即可长期使用；付费功能在购买后通过授权码解锁，授权码在账户页输入一次即可与本机绑定。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>不付费能一直用吗？免费版包含哪些功能？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>可以。灵屿的大量核心能力永久免费，包括面容解锁、HUD 亮度破限与音量面板、分应用音频管理、电池守护、窗口磁吸 SnapZones、刘海文件架、附近共享、音乐面板、防休眠与锁屏小组件，以及便签、剪贴板历史等十项小工具。</p>
+              <p>标准版、专业版与旗舰版主要解锁岛灵 Live、岛灵 Agent、一圈即搜、赛事实况与体育 / 行情面板等进阶能力，免费版不会限时，也不会强制升级。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>换了新 Mac，授权怎么转移？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>在旧设备的账户页面选择「注销此设备」，授权名额会被释放；随后在新 Mac 上登录同一账户并输入授权码即可重新绑定，整个过程不需要再次付费。</p>
+              <p>如果旧设备已经无法开机，可以在账户门户中远程撤销该设备，再在新机器上激活。每个授权支持的设备数量以购买页面说明为准。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>遇到问题，社区支持怎么找？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>我们在 GitHub 上开放问题反馈区，你可以提交 Bug、功能建议或查看已知问题与排障清单。报告问题时附上 macOS 版本、灵屿版本与复现步骤，能帮助更快定位。</p>
+              <p>旗舰版用户还享有优先支持通道，工单会在队列中优先处理。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>灵屿会收集我的文件或浏览记录吗？<span class="faq-icon">＋</span></summary>
+            <div class="faq-answer">
+              <p>不会。灵屿坚持本地优先：文件索引、剪贴板历史、面容数据与自动化操作默认只在你的 Mac 上处理与保存。岛灵在执行需要联网理解的任务时，仅会把完成该任务所必需的最小内容发送给模型服务，并在隐私政策中列明。</p>
+              <p>你可以在设置里关闭任何联网能力，关闭后离线功能仍可正常使用。详细说明请阅读我们的隐私政策。</p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="main-footer">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./index.html">
+            <svg class="brand-logo" width="32" height="32" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <rect x="13" y="3" width="14" height="6.5" rx="3.25" fill="currentColor" />
+              <circle cx="20" cy="6.2" r="1.3" fill="var(--bg)" />
+              <path d="M7 17c0-3.3 5.8-5 13-5s13 1.7 13 5v11c0 3.3-5.8 6-13 6S7 31.3 7 28V17Z" stroke="currentColor" stroke-width="2.4" opacity=".55" />
+              <circle cx="20" cy="23" r="3.4" fill="currentColor" opacity=".85" />
+            </svg>
+            <span>灵屿 <small>NotchIsle</small></span>
+          </a>
+          <p class="text-sm mt-4" style="color:var(--text-2);line-height:1.8;max-width:280px">把刘海，变成生产力。为带刘海的 MacBook 打造的一体化效率工具。</p>
+        </div>
+        <div>
+          <h4>产品</h4>
+          <ul>
+            <li><a href="./index.html#feature-agent">功能总览</a></li>
+            <li><a href="./index.html#final-cta">下载 macOS 版</a></li>
+            <li><a href="https://github.com/lingyu-dev/notchisle" target="_blank" rel="noopener noreferrer">GitHub 仓库</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>资源</h4>
+          <ul>
+            <li><a href="./faq.html">常见问题</a></li>
+            <li><a href="./privacy.html">隐私政策</a></li>
+            <li><a href="https://github.com/lingyu-dev/notchisle/releases" target="_blank" rel="noopener noreferrer">更新日志</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>支持</h4>
+          <ul>
+            <li><a href="https://github.com/lingyu-dev/notchisle/issues" target="_blank" rel="noopener noreferrer">社区与问题反馈</a></li>
+            <li><a href="mailto:hello@notchisle.app">联系我们</a></li>
+            <li><a href="./faq.html">安装与激活指南</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span data-year>2026</span> 灵屿团队 NotchIsle Team</span>
+        <span>为 macOS 而设计 · 本地优先，尊重隐私</span>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/js/subpage.js"></script>
+  </body>
+</html>

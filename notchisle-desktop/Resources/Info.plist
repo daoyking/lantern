@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string></string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>GPL-3.0</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>NotchIsle reads your calendar to show the next upcoming event on the island. Read-only; nothing is stored or uploaded.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>NotchIsle uses your location to show local weather in the island. Location is only used for weather lookups and is never stored or uploaded.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>NotchIsle can share text snippets with other NotchIsle instances on this local network. Nothing is sent without your confirmation.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_notchisle-share._tcp</string>
+	</array>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+    <key>NSCameraUsageDescription</key>
+    <string>NotchIsle uses the camera for optional Face Lock verification. Frames are processed on-device and never stored.</string>
+</dict>
+</plist>
