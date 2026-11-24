@@ -96,6 +96,7 @@ test('create-subscription 模拟支付即时成功并生成账单', async () => 
   assert.equal(created.status, 200);
   assert.equal(created.json.status, 'active');
   assert.equal(created.json.amountDue, 9800);
+  assert.match(created.json.licenseKey, /^NCH(-[0-9A-F]{4}){4}$/);
   assert.match(created.json.subscriptionId, /^sub_/);
 
   const dash = await post('/api/get-dashboard-data', { email: EMAIL, sessionToken: token });

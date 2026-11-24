@@ -490,6 +490,8 @@ app.post('/api/create-subscription', async (c) => {
     amountDue: amount,
     amountFormatted: formatCents(amount),
     currency: CURRENCY,
+    // 履约：结账成功页直接展示许可证，免二次登录
+    licenseKey: ensureLicenseKey(email),
   });
 });
 
