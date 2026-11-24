@@ -379,3 +379,12 @@
 "circle.noKey" = "未找到豆包 API Key，且本地识别服务不可用";
 "circle.unavailable" = "识别服务不可用";
 "circle.defaultPrompt" = "请识别并总结这张截图里的内容，用简体中文回答；如有文字请先完整转写。";
+
+/* 岛灵 · 桌面智能体 */
+"agent.title" = "岛灵";
+"agent.reset" = "清空对话";
+"agent.thinking" = "岛灵正在思考…";
+"agent.emptyTitle" = "有什么可以帮你？";
+"agent.emptyHint" = "试试：「设一个 5 分钟计时器」「打开 Safari」「现在电量多少」「刚才复制了什么」";
+"agent.placeholder" = "问岛灵任何事…";
+"agent.send" = "发送";

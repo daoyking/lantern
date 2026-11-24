@@ -8,6 +8,7 @@ struct MenuPanelView: View {
     @ObservedObject private var updateChecker = UpdateChecker.shared
     @State private var selectedTab: FeatureGroup = .windowsDock
     @State private var showSettings = false
+    @State private var showAgent = false
     /// Increment on in-app language change so every Text/Button re-evaluates L().
     @State private var languageTick = 0
 
@@ -39,6 +40,9 @@ struct MenuPanelView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(permissions)
+        }
+        .sheet(isPresented: $showAgent) {
+            AgentView()
         }
         .onReceive(NotificationCenter.default.publisher(for: .lanternLanguageChanged)) { _ in
             languageTick += 1
@@ -73,6 +77,19 @@ struct MenuPanelView: View {
                 .help(String(format: L("hint.permissionRequired", "%@ permission required — click to grant"),
                              deniedPerm.humanReadableName))
             }
+
+            Button {
+                showAgent = true
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(PanelSurface.secondary)
+                    .frame(width: 26, height: 26)
+                    .background(Color.white.opacity(0.12))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(L("agent.title", "岛灵"))
 
             Button {
                 showSettings = true

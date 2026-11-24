@@ -6,7 +6,7 @@ import AppKit
 /// This is the capability Sapphire left unimplemented ("Not yet implemented
 /// on Sapphire Live") — NotchIsle wires the calls into its real services:
 /// quick timers, quick launch, music keys, system metrics, clipboard.
-enum GeminiToolRegistry {
+public enum GeminiToolRegistry {
 
     struct Call {
         let id: String
@@ -21,7 +21,7 @@ enum GeminiToolRegistry {
         ["name": name, "description": description, "parameters": parameters]
     }
 
-    static let declarations: [[String: Any]] = [
+    public static let declarations: [[String: Any]] = [
         declaration(
             "start_timer",
             "Start a quick countdown timer in minutes. Confirms with a sound and a corner card.",
@@ -67,7 +67,7 @@ enum GeminiToolRegistry {
 
     /// Runs a tool call against NotchIsle services and returns a JSON-ish
     /// result string for the toolResponse frame. Never throws.
-    static func execute(name: String, args: [String: Any]) -> String {
+    public static func execute(name: String, args: [String: Any]) -> String {
         switch name {
         case "start_timer":
             let minutes = (args["minutes"] as? NSNumber)?.intValue ?? 5
@@ -121,7 +121,7 @@ enum GeminiToolRegistry {
     }
 
     /// LaunchServices lookup by friendly name (Safari/Terminal/...).
-    static func appURL(forName raw: String) -> URL? {
+    public static func appURL(forName raw: String) -> URL? {
         let normalized = raw.lowercased().trimmingCharacters(in: .whitespaces)
         let bundles: [String: String] = [
             "safari": "com.apple.Safari",

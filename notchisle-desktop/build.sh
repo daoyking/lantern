@@ -108,6 +108,8 @@ build() {
         Sources/NotchIsle/Services/SportsLiveService.swift
         Sources/NotchIsle/Services/FinanceWidgetService.swift
         Sources/NotchIsle/Services/CircleSearchService.swift
+        Sources/NotchIsle/Services/IslandLLM.swift
+        Sources/NotchIsle/Services/IslandAgentService.swift
         Sources/NotchIsle/UI/EyeBreakOverlay.swift
         Sources/NotchIsle/UI/TimerDoneCard.swift
         Sources/NotchIsle/UI/NearbyCards.swift
@@ -124,6 +126,7 @@ build() {
         Sources/NotchIsle/Services/WindowManagerService.swift
         Sources/NotchIsle/UI/DynamicIslandView.swift
         Sources/NotchIsle/UI/CircleSearchViews.swift
+        Sources/NotchIsle/UI/AgentView.swift
         Sources/NotchIsle/UI/MenuPanelView.swift
         Sources/NotchIsle/UI/OnboardingView.swift
         Sources/NotchIsle/UI/SettingsView.swift
