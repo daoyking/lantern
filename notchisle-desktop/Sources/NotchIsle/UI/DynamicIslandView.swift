@@ -184,17 +184,21 @@ struct DynamicIslandFace: View {
 
     /// Sapphire 展开态是横向舞台：四块小组件并排铺满，而不是竖排 hero。
     private var stageStrip: some View {
+        // 块宽按 Sapphire 实测栅格固定：音乐 287 / 天气 175 / 日历 229 /
+        // 专注 225，块间 1pt 分隔线 + 14pt 留白，整体左缩进 128。
         HStack(alignment: .top, spacing: 0) {
-            stageMusic.frame(maxWidth: .infinity, alignment: .leading)
+            stageMusic.frame(width: 287, alignment: .leading)
             stageDivider
-            stageWeather.frame(maxWidth: .infinity, alignment: .leading)
+            stageWeather.frame(width: 175, alignment: .leading)
             stageDivider
-            stageCalendar.frame(maxWidth: .infinity, alignment: .leading)
+            stageCalendar.frame(width: 229, alignment: .leading)
             stageDivider
-            stageFocus.frame(maxWidth: .infinity, alignment: .leading)
+            stageFocus.frame(width: 225, alignment: .leading)
+            Spacer(minLength: 0)
         }
         .frame(height: DynamicIslandService.stageHeight - 8, alignment: .top)
-        .padding(.horizontal, 4)
+        .padding(.leading, 128)
+        .padding(.trailing, 4)
     }
 
     private var stageDivider: some View {
@@ -202,7 +206,7 @@ struct DynamicIslandFace: View {
             .fill(Color.white.opacity(0.10))
             .frame(width: 1)
             .padding(.vertical, 6)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 10)
     }
 
     // MARK: 音乐

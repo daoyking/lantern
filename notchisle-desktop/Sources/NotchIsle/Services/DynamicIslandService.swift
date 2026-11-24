@@ -39,11 +39,11 @@ public final class DynamicIslandService: BaseFeatureService {
 
     /// Expanded hub: Sapphire 的横向舞台（音乐 / 天气 / 日历 / 专注 四块并排），
     /// 下方是指标 chip 行与可选的体育 / 财经面板。
-    static let expandedWidth: CGFloat = 1000
-    static let stageHeight: CGFloat = 108
+    static let expandedWidth: CGFloat = 1230
+    static let stageHeight: CGFloat = 92
 
     private var expandedSize: CGSize {
-        var height = Self.notchHeight + Self.stageHeight + 60
+        var height = Self.notchHeight + Self.stageHeight + 48
         if sportsSectionVisible { height += 104 }
         if financeSectionVisible { height += 96 }
         return CGSize(width: Self.expandedWidth, height: height)
@@ -144,6 +144,7 @@ public final class DynamicIslandService: BaseFeatureService {
                     self?.applyPanelFrame(expanded: false)
                 }
             } else {
+                IslandWeatherService.shared?.requestAuthorizationOnUserGesture()
                 self.applyPanelFrame(expanded: true)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
                     guard let self else { return }

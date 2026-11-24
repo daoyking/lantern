@@ -8,6 +8,7 @@
 // the location prompt must never fire for users who never enabled
 // weather.
 
+import AppKit
 import CoreLocation
 import Foundation
 
@@ -50,6 +51,14 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
             temperatureC = nil
             weatherCode = nil
         }
+    }
+
+    /// 展开刘海时由用户手势触发：先把 App 激活再请求定位权限，
+    /// 否则 LSUIElement 状态下系统定位授权弹窗会被静默丢弃。
+    public func requestAuthorizationOnUserGesture() {
+        guard manager.authorizationStatus == .notDetermined else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        manager.requestWhenInUseAuthorization()
     }
 
     private func ensureAuthorization() {
