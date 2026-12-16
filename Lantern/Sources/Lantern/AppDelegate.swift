@@ -72,6 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // 注册服务实例到 FeatureRuntime
         registerServices()
+
+        // Custom HUD overlay — hosts the volume HUD window for the whole session.
+        HUDWindowController.shared.start()
+
+        // Emoji floating picker panel.
+        EmojiPanelWindowController.shared.start()
         
         // 同步 feature 状态到 UserDefaults
         FeatureRuntime.shared.syncFromDefaults()
@@ -82,6 +88,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Permissions.shared
         
         Logger.info("Lantern launched — Bundle: \(Bundle.main.bundleIdentifier ?? "unknown")")
+
+        // Headless verification hook: opens the settings window on launch.
+        // Harmless in normal use (env var absent) and useful for screenshot
+        // regression checks without clicking a crowded menu bar.
+        let debugOpenSettings = UserDefaults.standard.bool(forKey: "lantern.debug.openSettings")
+        if ProcessInfo.processInfo.environment["LANTERN_OPEN_SETTINGS"] == "1" ||
+            ProcessInfo.processInfo.arguments.contains("--open-settings") ||
+            debugOpenSettings {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                self?.showPanel()
+            }
+        }
     }
     
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -147,25 +165,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         let contentRect = NSRect(origin: origin, size: panelSize)
-        let hostingView = NSHostingView(rootView: MenuPanelView())
+        let hostingView = NSHostingView(rootView: SapphireSettingsView())
 
-        let window = NSPanel(
+        // Sapphire opens a real, focusable settings window — not a
+        // nonactivating menu-bar popover. Keep the old `panelWindow` storage
+        // name to avoid touching the rest of the lifecycle code.
+        let window = NSWindow(
             contentRect: contentRect,
-            styleMask: [.nonactivatingPanel, .borderless],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = Strings.appName.value
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
-        window.level = .popUpMenu
+        window.level = .normal
         window.backgroundColor = .clear
         window.hasShadow = true
         window.isMovableByWindowBackground = true
+        window.minSize = NSSize(width: 760, height: 520)
         window.contentView = hostingView
+        // NSWindow adds a 32pt titlebar to the requested contentRect even with
+        // fullSizeContentView. Force the outer frame to Sapphire's measured
+        // 950×949 so the window geometry matches the reference.
+        window.setFrame(contentRect, display: true)
 
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         panelWindow = window
-        installOutsideClickMonitor()
+        // A settings window must not dismiss on outside clicks; that
+        // behaviour belonged to the old menu-bar popover.
 
         UserDefaults.standard.setValue(true, forKey: DefaultsKey.panelVisible.rawValue)
     }
@@ -369,6 +399,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Face lock — webcam verification gates the panel when armed.
         runtime.register(.faceID, service: FaceIDService.shared, binding: {})
+        runtime.register(.appLock, service: AppLockService.shared, binding: {})
+        runtime.register(.bluetoothUnlock, service: BluetoothUnlockService.shared, binding: {})
+        runtime.register(.hud, service: HUDService.shared, binding: {})
+        runtime.register(.keyboardShortcuts, service: HotkeyService.shared, binding: {})
+        runtime.register(.archives, service: ArchiveService.shared, binding: {})
+        runtime.register(.emoji, service: EmojiService.shared, binding: {})
+        runtime.register(.storage, service: StorageService.shared, binding: {})
+        runtime.register(.mediaOptimizer, service: MediaOptimizerService.shared, binding: {})
         runtime.register(.menuBarHider, service: MenuBarHiderService.shared, binding: {})
 
         // Bluetooth radar — toggle runs a CoreBluetooth nearby scan.
@@ -437,18 +475,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             on: { UserDefaults.standard.set(true, forKey: DefaultsKey.islandShowBattery.rawValue) },
             off: { UserDefaults.standard.set(false, forKey: DefaultsKey.islandShowBattery.rawValue) }
         ), binding: {})
-        for (feature, key, onByDefault) in [
-            (AppFeature.dynamicIslandShowVolume, DefaultsKey.islandShowVolume, false),
-            (AppFeature.dynamicIslandShowTime, DefaultsKey.islandShowTime, true),
-            (AppFeature.dynamicIslandShowDate, DefaultsKey.islandShowDate, false),
-            (AppFeature.dynamicIslandShowMemory, DefaultsKey.islandShowMemory, true),
-            (AppFeature.dynamicIslandShowNetwork, DefaultsKey.islandShowNetwork, true),
-            (AppFeature.dynamicIslandShowWeather, DefaultsKey.islandShowWeather, false),
-            (AppFeature.dynamicIslandShowMusic, DefaultsKey.islandShowMusic, false),
-            (AppFeature.dynamicIslandShowNextEvent, DefaultsKey.islandShowNextEvent, false),
-            (AppFeature.dynamicIslandShowGemini, DefaultsKey.islandShowGemini, false),
-            (AppFeature.geminiScreenFrames, DefaultsKey.geminiScreenFrames, false),
-            (AppFeature.geminiScreenFrames, DefaultsKey.geminiScreenFrames, false),
+        for (feature, key) in [
+            (AppFeature.dynamicIslandShowVolume, DefaultsKey.islandShowVolume),
+            (AppFeature.dynamicIslandShowTime, DefaultsKey.islandShowTime),
+            (AppFeature.dynamicIslandShowDate, DefaultsKey.islandShowDate),
+            (AppFeature.dynamicIslandShowMemory, DefaultsKey.islandShowMemory),
+            (AppFeature.dynamicIslandShowNetwork, DefaultsKey.islandShowNetwork),
+            (AppFeature.dynamicIslandShowWeather, DefaultsKey.islandShowWeather),
+            (AppFeature.dynamicIslandShowMusic, DefaultsKey.islandShowMusic),
+            (AppFeature.dynamicIslandShowNextEvent, DefaultsKey.islandShowNextEvent),
+            (AppFeature.dynamicIslandShowGemini, DefaultsKey.islandShowGemini),
+            (AppFeature.geminiScreenFrames, DefaultsKey.geminiScreenFrames),
         ] {
             runtime.register(feature, service: PreferenceToggleService(
                 feature: feature,

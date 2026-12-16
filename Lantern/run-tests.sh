@@ -31,6 +31,15 @@ xcrun swiftc -target arm64-apple-macosx14.0 -sdk "$SDK" \
     Sources/Lantern/Services/SystemSettingsService.swift \
     Sources/Lantern/Services/ScrollInversionService.swift \
     Sources/Lantern/Services/DynamicIslandService.swift \
+    Sources/Lantern/Notch/NotchState.swift \
+    Sources/Lantern/Notch/NotchAppearance.swift \
+    Sources/Lantern/Notch/NotchGeometry.swift \
+    Sources/Lantern/Notch/NotchShape.swift \
+    Sources/Lantern/Notch/NotchController.swift \
+    Sources/Lantern/Notch/NotchHoverMonitor.swift \
+    Sources/Lantern/Notch/NotchMorphEngine.swift \
+    Sources/Lantern/Notch/NotchWindow.swift \
+    Sources/Lantern/Notch/NotchStageView.swift \
     Sources/Lantern/Services/IslandWeatherService.swift \
     Sources/Lantern/Services/MusicControllerService.swift \
     Sources/Lantern/Services/CalendarService.swift \
@@ -59,6 +68,7 @@ xcrun swiftc -target arm64-apple-macosx14.0 -sdk "$SDK" \
     Sources/Lantern/UI/NearbyCards.swift \
     Sources/Lantern/UI/FocusDoneCard.swift \
     Sources/Lantern/UI/DynamicIslandView.swift \
+    Sources/Lantern/UI/SettingsLiveCards.swift \
     Tests/main.swift
 
 echo "[TEST] Running…"

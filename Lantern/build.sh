@@ -80,6 +80,16 @@ build() {
         Sources/Lantern/Core/StatusItemController.swift
         Sources/Lantern/Core/StringTable.swift
         Sources/Lantern/Core/WindowSnapGeometry.swift
+        Sources/Lantern/Notch/NotchGeometry.swift
+        Sources/Lantern/Notch/NotchAppearance.swift
+        Sources/Lantern/Notch/NotchWindow.swift
+        Sources/Lantern/Notch/NotchShape.swift
+        Sources/Lantern/Notch/NotchMorphEngine.swift
+        Sources/Lantern/Notch/NotchState.swift
+        Sources/Lantern/Notch/NotchHoverMonitor.swift
+        Sources/Lantern/Notch/NotchStageView.swift
+        Sources/Lantern/Notch/NotchController.swift
+        Sources/Lantern/Services/AccountService.swift
         Sources/Lantern/Services/ClipboardEnhancementService.swift
         Sources/Lantern/Services/ClipboardService.swift
         Sources/Lantern/Services/DynamicIslandService.swift
@@ -97,6 +107,14 @@ build() {
         Sources/Lantern/Services/FaceIDModels.swift
         Sources/Lantern/Services/FaceIDController.swift
         Sources/Lantern/Services/FaceIDService.swift
+        Sources/Lantern/Services/AppLockService.swift
+        Sources/Lantern/Services/BluetoothUnlockService.swift
+        Sources/Lantern/Services/HUDService.swift
+        Sources/Lantern/Services/HotkeyService.swift
+        Sources/Lantern/Services/ArchiveService.swift
+        Sources/Lantern/Services/EmojiService.swift
+        Sources/Lantern/Services/StorageService.swift
+        Sources/Lantern/Services/MediaOptimizerService.swift
         Sources/Lantern/Services/MenuBarHiderService.swift
         Sources/Lantern/Services/GeminiTools.swift
         Sources/Lantern/Services/FocusService.swift
@@ -105,6 +123,8 @@ build() {
         Sources/Lantern/Services/DownloadMonitorService.swift
         Sources/Lantern/Services/BluetoothRadarService.swift
         Sources/Lantern/UI/EyeBreakOverlay.swift
+        Sources/Lantern/UI/HUDWindow.swift
+        Sources/Lantern/UI/EmojiPanelWindow.swift
         Sources/Lantern/UI/TimerDoneCard.swift
         Sources/Lantern/UI/NearbyCards.swift
         Sources/Lantern/UI/FaceIDViews.swift
@@ -118,9 +138,17 @@ build() {
         Sources/Lantern/Services/SystemSettingsService.swift
         Sources/Lantern/Services/ToolsServices.swift
         Sources/Lantern/Services/WindowManagerService.swift
+        Sources/Lantern/Services/MirrorService.swift
+        Sources/Lantern/Services/WindowOverviewService.swift
+        Sources/Lantern/Services/AppActivityService.swift
+        Sources/Lantern/Services/LiveActivityService.swift
+        Sources/Lantern/Services/PublicFeedService.swift
+        Sources/Lantern/UI/PaidPagesSections.swift
         Sources/Lantern/UI/DynamicIslandView.swift
         Sources/Lantern/UI/MenuPanelView.swift
         Sources/Lantern/UI/OnboardingView.swift
+        Sources/Lantern/UI/SapphireSettingsView.swift
+        Sources/Lantern/UI/SettingsLiveCards.swift
         Sources/Lantern/UI/SettingsView.swift
     )
 

@@ -410,6 +410,21 @@ public final class FeatureCatalog {
         map[.notesCapture] = FeatureMetadata(displayPriority: 23, implementation: .native, isAction: true)
         // Face lock: webcam face verification gates the panel (Sapphire subset).
         map[.faceID] = FeatureMetadata(displayPriority: 24, implementation: .native)
+        map[.appLock] = FeatureMetadata(displayPriority: 23, implementation: .native)
+        map[.bluetoothUnlock] = FeatureMetadata(displayPriority: 23, implementation: .native)
+        map[.hud] = FeatureMetadata(displayPriority: 22, implementation: .native)
+        map[.keyboardShortcuts] = FeatureMetadata(displayPriority: 21, implementation: .native)
+        map[.archives] = FeatureMetadata(displayPriority: 20, implementation: .native)
+        map[.emoji] = FeatureMetadata(
+            requiresPermission: .accessibility,
+            displayPriority: 19, implementation: .native
+        )
+        // Storage: scans the user's own folders. Works without FDA (protected
+        // folders are skipped), so it is NOT gated — the UI shows the FDA
+        // status and offers to open System Settings instead.
+        map[.storage] = FeatureMetadata(displayPriority: 18, implementation: .native)
+        // Media Optimizer: all on-device public frameworks, no permission gate.
+        map[.mediaOptimizer] = FeatureMetadata(displayPriority: 17, implementation: .native)
         map[.menuBarHider] = FeatureMetadata(displayPriority: 25, implementation: .native)
         // Bluetooth radar: CoreBluetooth scan of nearby advertising devices.
         map[.bluetoothRadar] = FeatureMetadata(displayPriority: 5, implementation: .native)

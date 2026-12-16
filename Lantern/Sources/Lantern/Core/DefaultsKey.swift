@@ -52,4 +52,12 @@ public enum DefaultsKey: String {
     
     // MARK: - Panel State
     case panelVisible = "lantern_panel_visible"
+
+    // MARK: - Menu Bar Hider
+    /// Width of the divider that separates always-visible icons from the
+    /// collapsible region. Adjustable from Settings; both engines honour it.
+    case menuBarDividerWidth = "lantern_menubar_divider_width"
+    /// Bundle IDs the user opted to hide when the menu bar collapses.
+    /// Empty by default — collapse hides nothing until the user chooses.
+    case menuBarHiddenBundleIDs = "lantern_menubar_hidden_bundle_ids"
 }

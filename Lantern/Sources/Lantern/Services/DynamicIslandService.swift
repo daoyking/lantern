@@ -27,23 +27,6 @@ public final class DynamicIslandService: BaseFeatureService {
         return h >= 24 ? h : 32
     }
 
-    /// Idle state carries the clock wing: time / date / weather live on the
-    /// idle slab (user request: they leave the expanded hub entirely). The
-    /// slab is wide enough for the hardware notch (184pt) plus a right wing
-    /// (~150pt) that hosts the row, centred like the notch itself. Constant
-    /// width keeps the idle look stable whether or not weather is available.
-    private static var compactSize: CGSize {
-        CGSize(width: 460, height: notchHeight)
-    }
-    private static let topInset: CGFloat = 0   // flush with the top edge
-
-    /// Expanded hub: one fixed-width glass card in the Sapphire notch-hub
-    /// style — hero zone (music or clock) over a scrolling chip row, so no
-    /// slot combination can ever clip or squeeze the layout.
-    private var expandedSize: CGSize {
-        CGSize(width: 340, height: Self.notchHeight + 88)
-    }
-
     /// Slot flags default ON for the metrics the island always showed
     /// (cpu/memory/battery/network) and the clock; volume/date start OFF.
     static func slotEnabled(_ key: DefaultsKey, defaultIfUnset: Bool) -> Bool {
@@ -67,6 +50,8 @@ public final class DynamicIslandService: BaseFeatureService {
     /// the face hides the slot then.
     @Published public private(set) var weatherTempC: Double?
     @Published public private(set) var weatherCode: Int?
+    @Published public private(set) var weatherWindKmh: Double?
+    @Published public private(set) var weatherHumidity: Int?
 
     /// Next-event slot presence — mirrors CalendarService so the expanded
     /// panel reserves width for the cell only when a reading actually exists.
@@ -76,9 +61,11 @@ public final class DynamicIslandService: BaseFeatureService {
 
     @Published public private(set) var expanded: Bool = false
 
-    // MARK: - Window plumbing
+    // MARK: - Window plumbing (real notch layer)
 
-    private var panel: NSPanel?
+    /// Owns the hardware-notch window, spring morph, state machine and hover
+    /// detection. Replaces the old fixed-size floating NSPanel.
+    private var notchController: NotchController?
     private var timer: Timer?
     private let metrics = SystemMetrics()
     /// Weather polling runs only while the island does, and only when the
@@ -93,8 +80,13 @@ public final class DynamicIslandService: BaseFeatureService {
     // MARK: - Lifecycle
 
     override public func start() throws {
-        createPanelIfNeeded()
-        panel?.orderFrontRegardless()   // non-activating: never steals focus
+        // NotchController (and its AppKit window) live on the main actor, but
+        // this override is nonisolated by the BaseFeatureService contract.
+        // Hop explicitly; the metrics timer can start right away.
+        Task { @MainActor in
+            self.createControllerIfNeeded()
+            self.notchController?.start()
+        }
         startTimer()
     }
 
@@ -103,7 +95,9 @@ public final class DynamicIslandService: BaseFeatureService {
         timer = nil
         weather.setRunning(false)
         CalendarService.shared.setRunning(false)
-        panel?.orderOut(nil)
+        Task { @MainActor in
+            self.notchController?.stop()
+        }
     }
 
     deinit {
@@ -112,65 +106,48 @@ public final class DynamicIslandService: BaseFeatureService {
 
     // MARK: - Public API (wired from the island face)
 
+    /// Toggle full expansion. Delegated to the notch controller's state
+    /// machine; `expanded` is kept in sync via the controller callback.
     public func toggleExpanded() {
-        // Defer out of the current display cycle. Changing the panel frame
-        // while SwiftUI is invalidating safe area inside the same transaction
-        // reenters AppKit's constraint pass (_postWindowNeedsUpdateConstraints
-        // throws from the display-cycle layout observer) and aborts the app.
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                self.expanded.toggle()
-            }
-            self.resizePanel()
+        Task { @MainActor in
+            self.notchController?.toggleExpanded()
         }
     }
 
-    /// Grow/shrink the panel around its centre-x with the top edge pinned,
-    /// so the visual pill morphs in place instead of drifting.
-    private func resizePanel() {
-        guard let panel, let screen = NSScreen.main else { return }
-        let size = expanded ? expandedSize : Self.compactSize
-        let frame = NSRect(
-            x: screen.frame.midX - size.width / 2,
-            y: screen.frame.maxY - size.height - Self.topInset,
-            width: size.width,
-            height: size.height
-        )
-        // Instant frame move, no animator(): forcing a display inside the
-        // click's display cycle is what trips the constraint reentrancy. The
-        // content still springs — the withAnimation above drives it.
-        panel.setFrame(frame, display: false)
+    /// Request auto-expansion (used by live activities such as timer/music).
+    public func setAutoExpanded(_ active: Bool) {
+        Task { @MainActor in
+            guard active, let notchController = self.notchController else { return }
+            // Auto-expand only lifts a collapsed notch; a click expansion wins.
+            notchController.setPointerNear(true)
+        }
     }
 
-    // MARK: - Panel
+    /// Apply live appearance changes from Settings. Safe before the island is
+    /// started — the shared store is already the controller's source of truth.
+    public func applyAppearance() {
+        Task { @MainActor in
+            self.notchController?.applyAppearance()
+        }
+    }
 
-    private func createPanelIfNeeded() {
-        guard panel == nil, let screen = NSScreen.main else { return }
+    // MARK: - Notch controller setup
 
-        let size = expanded ? expandedSize : Self.compactSize
-        let origin = CGPoint(
-            x: screen.frame.midX - Self.compactSize.width / 2,
-            y: screen.frame.maxY - size.height - Self.topInset
-        )
-        let p = NSPanel(
-            contentRect: NSRect(origin: origin, size: size),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.isMovable = false
-        p.hidesOnDeactivate = false
-        p.level = .statusBar
-        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        p.contentView = NSHostingView(
-            rootView: DynamicIslandFace(service: self)
-                .environment(\.colorScheme, .dark)
-        )
-        panel = p
+    @MainActor
+    private func createControllerIfNeeded() {
+        guard notchController == nil else { return }
+        let controller = NotchController()
+        // The stage draws the silhouette; inject the content-only face.
+        controller.contentBuilder = { [weak self] in
+            guard let self else { return AnyView(EmptyView()) }
+            return AnyView(DynamicIslandFace(service: self, notchMode: true))
+        }
+        // Mirror the controller state into `expanded` so the face's slot
+        // logic (hero/chips) and any external observers stay in sync.
+        controller.onStateChange = { [weak self] state in
+            self?.expanded = (state == .clickExpanded || state == .autoExpanded)
+        }
+        notchController = controller
     }
 
     // MARK: - Telemetry (all values genuine)
@@ -199,6 +176,8 @@ public final class DynamicIslandService: BaseFeatureService {
         weather.setRunning(wantWeather)
         weatherTempC = wantWeather ? weather.temperatureC : nil
         weatherCode = wantWeather ? weather.weatherCode : nil
+        weatherWindKmh = wantWeather ? weather.windSpeedKmh : nil
+        weatherHumidity = wantWeather ? weather.humidityPercent : nil
         // Music slot: same slot-driven pattern — poll AppleScript only
         // while the slot is on; the controller lives in FeatureRuntime
         // (created by AppDelegate) so panel actions share one instance.

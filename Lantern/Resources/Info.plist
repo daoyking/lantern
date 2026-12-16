@@ -45,5 +45,7 @@
 	<string>NSApplication</string>
     <key>NSCameraUsageDescription</key>
     <string>Lantern uses the camera for optional Face Lock verification. Frames are processed on-device and never stored.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Lantern uses Bluetooth to detect trusted nearby devices and unlock the Lantern panel when one is close. Device information stays on this Mac.</string>
 </dict>
 </plist>

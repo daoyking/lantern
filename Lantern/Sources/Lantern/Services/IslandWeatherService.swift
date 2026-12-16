@@ -19,6 +19,9 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
     /// Nil means no reading yet (or location denied) — the slot hides.
     @Published public private(set) var temperatureC: Double?
     @Published public private(set) var weatherCode: Int?
+    /// Extra readings for Sapphire-style weather widget (km/h, percent).
+    @Published public private(set) var windSpeedKmh: Double?
+    @Published public private(set) var humidityPercent: Int?
 
     private let manager = CLLocationManager()
     private var fetchTimer: Timer?
@@ -49,6 +52,8 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
             fetchTimer = nil
             temperatureC = nil
             weatherCode = nil
+            windSpeedKmh = nil
+            humidityPercent = nil
         }
     }
 
@@ -91,7 +96,7 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
         comps?.queryItems = [
             URLQueryItem(name: "latitude", value: String(format: "%.3f", latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.3f", longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m"),
             URLQueryItem(name: "timezone", value: "auto"),
         ]
         guard let url = comps?.url else { return }
@@ -100,6 +105,8 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
             DispatchQueue.main.async {
                 self.temperatureC = parsed.temp
                 self.weatherCode = parsed.code
+                self.windSpeedKmh = parsed.wind
+                self.humidityPercent = parsed.humidity
             }
         }.resume()
     }
@@ -110,13 +117,16 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
         struct Current: Codable {
             let temperature_2m: Double
             let weather_code: Int
+            let wind_speed_10m: Double?
+            let relative_humidity_2m: Int?
         }
         let current: Current
     }
 
-    static func parse(_ data: Data) -> (temp: Double, code: Int)? {
+    static func parse(_ data: Data) -> (temp: Double, code: Int, wind: Double?, humidity: Int?)? {
         guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
-        return (payload.current.temperature_2m, payload.current.weather_code)
+        return (payload.current.temperature_2m, payload.current.weather_code,
+                payload.current.wind_speed_10m, payload.current.relative_humidity_2m)
     }
 
     /// WMO weather interpretation codes → SF Symbol names.

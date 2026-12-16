@@ -80,7 +80,23 @@ public enum AppFeature: String, CaseIterable, Identifiable {
     case systemSounds = "systemSounds"
     case notesCapture = "notesCapture"
     case faceID = "faceID"
+    case appLock = "appLock"
+    case bluetoothUnlock = "bluetoothUnlock"
+    case hud = "hud"
+    case keyboardShortcuts = "keyboardShortcuts"
+    case archives = "archives"
+    case emoji = "emoji"
+    case storage = "storage"
+    case mediaOptimizer = "mediaOptimizer"
     case menuBarHider = "menuBarHider"
+
+    // ── Formerly paid pages, now real local features ─────────────────
+    case mirror = "mirror"
+    case fractalWindows = "fractalWindows"
+    case appActivities = "appActivities"
+    case liveActivities = "liveActivities"
+    case finance = "finance"
+    case sports = "sports"
 
     // ── Dynamic Island ───────────────────────────────────────────────
     case dynamicIslandEnabled = "dynamicIslandEnabled"
@@ -131,12 +147,18 @@ public enum AppFeature: String, CaseIterable, Identifiable {
              .fileShredder, .colorPicker, .eyeBreak, .quickTimer, .focusMode,
              .geminiLiveEnabled, .geminiLiveTalk, .geminiScreenFrames,
              .lockScreenWidgets, .systemSounds, .notesCapture, .faceID,
-             .menuBarHider:
+             .appLock, .bluetoothUnlock, .hud, .keyboardShortcuts, .archives, .emoji, .storage, .mediaOptimizer, .menuBarHider:
             return .tools
         case .dynamicIslandEnabled, .dynamicIslandShowCPU, .dynamicIslandShowBattery,
              .dynamicIslandShowVolume, .dynamicIslandShowTime, .dynamicIslandShowDate,
              .dynamicIslandShowMemory, .dynamicIslandShowNetwork, .dynamicIslandShowWeather,
              .dynamicIslandShowMusic, .dynamicIslandShowNextEvent, .dynamicIslandShowGemini:
+            return .dynamicIsland
+        case .mirror, .fractalWindows:
+            return .windowsDock
+        case .appActivities, .liveActivities:
+            return .tools
+        case .finance, .sports:
             return .dynamicIsland
         }
     }
@@ -202,6 +224,14 @@ public enum AppFeature: String, CaseIterable, Identifiable {
         case .systemSounds: return localized("name", "System Sounds")
         case .notesCapture: return localized("name", "Clipboard → Notes")
         case .faceID: return localized("name", "Face Lock")
+        case .appLock: return localized("name", "App Lock")
+        case .bluetoothUnlock: return localized("name", "Bluetooth Unlock")
+        case .hud: return localized("name", "Custom HUD")
+        case .keyboardShortcuts: return localized("name", "Keyboard Shortcuts")
+        case .archives: return localized("name", "Archives")
+        case .emoji: return localized("name", "Emoji Picker")
+        case .storage: return localized("name", "Storage")
+        case .mediaOptimizer: return localized("name", "Media Optimizer")
         case .menuBarHider: return localized("name", "Menu Bar Hider")
         case .geminiLiveEnabled: return localized("name", "Gemini Live")
         case .geminiLiveTalk: return localized("name", "Gemini Live: Voice")
@@ -220,6 +250,12 @@ public enum AppFeature: String, CaseIterable, Identifiable {
         case .dynamicIslandShowMemory: return localized("name", "Island: Memory")
         case .dynamicIslandShowNetwork: return localized("name", "Island: Network")
         case .dynamicIslandShowWeather: return localized("name", "Island: Weather")
+        case .mirror: return localized("name", "Mirror")
+        case .fractalWindows: return localized("name", "Fractal Windows")
+        case .appActivities: return localized("name", "App Activities")
+        case .liveActivities: return localized("name", "Live Activities")
+        case .finance: return localized("name", "Finance")
+        case .sports: return localized("name", "Sports")
         }
     }
 
@@ -274,6 +310,14 @@ public enum AppFeature: String, CaseIterable, Identifiable {
         case .systemSounds: return localized("desc", "Play any of the classic macOS alert sounds")
         case .notesCapture: return localized("desc", "Save the clipboard text as a new Apple Notes note (asks once for Notes automation)")
         case .faceID: return localized("desc", "Lock the panel behind webcam face verification (experimental; models from Sapphire)")
+        case .appLock: return localized("desc", "Require Touch ID or login password before chosen apps open; re-lock when you switch away")
+        case .bluetoothUnlock: return localized("desc", "Use a trusted Bluetooth device as a proximity key for the panel lock (not the macOS login screen)")
+        case .hud: return localized("desc", "Custom volume HUD near the top of the screen when using volume keys")
+        case .keyboardShortcuts: return localized("desc", "Record global hotkeys that trigger Lantern actions from anywhere")
+        case .archives: return localized("desc", "Extract ZIP / tar archives locally with real progress; no backend")
+        case .emoji: return localized("desc", "Search and type emoji into the frontmost app; clipboard untouched (Accessibility required)")
+        case .storage: return localized("desc", "Scan your home folders for real disk usage and largest files (Full Disk Access unlocks protected folders)")
+        case .mediaOptimizer: return localized("desc", "Shrink images, transcode video/audio and extract text with OCR — all on-device via ImageIO, AVFoundation and Vision")
         case .menuBarHider: return localized("desc", "Slide crowded menu bar icons away behind an arrow; click to bring them back")
         case .geminiLiveEnabled: return localized("desc", "Chat with Google Gemini; the reply shows on the island")
         case .geminiLiveTalk: return localized("desc", "Switch the session to voice: talk and hear replies")
@@ -298,8 +342,14 @@ public enum AppFeature: String, CaseIterable, Identifiable {
         case .musicPlayPause: return localized("desc", "Send the system play/pause media key")
         case .musicNextTrack: return localized("desc", "Send the next-track media key")
         case .musicPrevTrack: return localized("desc", "Send the previous-track media key")
+        case .mirror: return localized("desc", "Live camera preview, frames stay on this Mac")
+        case .fractalWindows: return localized("desc", "Real window overview via CGWindowList")
+        case .appActivities: return localized("desc", "Frontmost app activity log via NSWorkspace")
+        case .liveActivities: return localized("desc", "Live system metric cards from real telemetry")
+        case .finance: return localized("desc", "Key-less public market quotes (Sina)")
+        case .sports: return localized("desc", "Key-less public scoreboard (ESPN)")
         }
-    }
+}
 }
 
 /// Groups features into top-level tabs of the menu panel

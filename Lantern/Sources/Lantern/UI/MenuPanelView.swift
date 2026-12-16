@@ -1,6 +1,8 @@
 // MenuPanelView.swift — Main SwiftUI panel view
 
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 
 struct MenuPanelView: View {
     @StateObject private var runtime = FeatureRuntime.shared
@@ -161,6 +163,24 @@ struct MenuPanelView: View {
                         }
                         if group == .tools {
                             FaceIDSection(service: FaceIDService.shared)
+                        }
+                        if group == .tools, runtime.activeFeatures.contains(.appLock) {
+                            AppLockSection(service: AppLockService.shared)
+                        }
+                        if group == .tools, runtime.activeFeatures.contains(.bluetoothUnlock) {
+                            BluetoothUnlockSection(service: BluetoothUnlockService.shared)
+                        }
+                        if group == .tools, runtime.activeFeatures.contains(.hud) {
+                            HUDSection(service: HUDService.shared)
+                        }
+                        if group == .tools, runtime.activeFeatures.contains(.keyboardShortcuts) {
+                            ShortcutsSection(service: HotkeyService.shared)
+                        }
+                        if group == .tools, runtime.activeFeatures.contains(.archives) {
+                            ArchivesSection(service: ArchiveService.shared)
+                        }
+                        if group == .tools, runtime.activeFeatures.contains(.emoji) {
+                            EmojiSection(service: EmojiService.shared)
                         }
                         if group == .tools, runtime.activeFeatures.contains(.systemSounds) {
                             SystemSoundsSection(service: SystemSoundsService.shared)
@@ -547,19 +567,22 @@ enum PanelSurface {
     // Sapphire-style translucent surfaces: cards float as white-on-glass
     // chips over the panel's ultraThinMaterial backdrop instead of opaque
     // near-black blocks.
-    static var background: Color { Color.white.opacity(0.05) }
-    static var headerBackground: Color { Color.white.opacity(0.06) }
+    // Sapphire 3.7 measured shell: translucent blue-on-blue glass. These
+    // tokens are shared by the legacy feature rows so embedded sections keep
+    // the same palette inside the new SapphireSettingsView.
+    static var background: Color { Color.white.opacity(0.06) }
+    static var headerBackground: Color { Color.white.opacity(0.05) }
     static var tabBarBackground: Color { Color.white.opacity(0.04) }
     static var footerBackground: Color { Color.white.opacity(0.04) }
-    static var cardBackground: Color { Color.white.opacity(0.08) }
-    static var selectedTabBackground: Color { Color.white.opacity(0.14) }
+    static var cardBackground: Color { Color.white.opacity(0.065) }
+    static var selectedTabBackground: Color { Color.blue.opacity(0.85) }
     static var primary: Color { .white }
-    static var secondary: Color { .white.opacity(0.72) }
-    static var tertiary: Color { .white.opacity(0.45) }
+    static var secondary: Color { .white.opacity(0.62) }
+    static var tertiary: Color { .white.opacity(0.42) }
     static var accent: Color { .blue }
     static var border: Color { .white.opacity(0.12) }
-    static var cardBorder: Color { .white.opacity(0.09) }
-    static var separator: Color { .white.opacity(0.1) }
+    static var cardBorder: Color { .white.opacity(0.10) }
+    static var separator: Color { .white.opacity(0.10) }
     static var title: Color { .white }
 }
 
@@ -1006,6 +1029,850 @@ struct FaceIDSection: View {
     }
 }
 
+
+// MARK: - App Lock (Sapphire appLock subset)
+
+/// Choose apps that require Touch ID / login password before opening.
+struct AppLockSection: View {
+    @ObservedObject var service: AppLockService
+    @State private var showAppPicker = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "lock.app.dashed")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("applock.section.title", "App Lock"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(service.isArmed ? Color.green : PanelSurface.tertiary)
+                        .frame(width: 6, height: 6)
+                    Text(service.isArmed
+                         ? L("applock.section.armed", "Armed")
+                         : L("applock.section.off", "Off"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.tertiary)
+                }
+            }
+
+            if service.protectedApps.isEmpty {
+                Text(L("applock.section.empty", "No protected apps yet. Add one below."))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.tertiary)
+            } else {
+                ForEach(service.protectedApps, id: \.self) { bundleID in
+                    HStack(spacing: 6) {
+                        Image(systemName: "app.dashed")
+                            .font(.system(size: 10))
+                            .foregroundStyle(PanelSurface.accent)
+                        Text(service.appName(for: bundleID))
+                            .font(.system(size: 11))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button {
+                            service.removeApp(bundleID)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(PanelSurface.tertiary)
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("applock.section.remove", "Remove"))
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    let panel = NSOpenPanel()
+                    panel.canChooseFiles = true
+                    panel.canChooseDirectories = false
+                    panel.allowsMultipleSelection = true
+                    panel.allowedContentTypes = [.application]
+                    panel.message = L("applock.picker.message", "Choose apps to protect")
+                    panel.begin { response in
+                        guard response == .OK else { return }
+                        for url in panel.urls {
+                            if let bundle = Bundle(url: url), let id = bundle.bundleIdentifier {
+                                service.addApp(id)
+                            }
+                        }
+                    }
+                } label: {
+                    Label(L("applock.section.add", "Add App"),
+                          systemImage: "plus")
+                        .font(.system(size: 11, weight: .medium))
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, 10)
+                        .background(PanelSurface.selectedTabBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    service.lockNow()
+                } label: {
+                    Text(L("applock.section.lockNow", "Lock Now"))
+                        .font(.system(size: 11, weight: .medium))
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, 10)
+                        .background(PanelSurface.selectedTabBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!service.isArmed)
+            }
+
+            Toggle(L("applock.section.relockSwitch", "Re-lock when switching away"),
+                   isOn: Binding(get: { service.relockOnSwitch },
+                                 set: { service.relockOnSwitch = $0; service.applySettings() }))
+                .font(.system(size: 10))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            Toggle(L("applock.section.relockSleep", "Re-lock after sleep / screensaver"),
+                   isOn: Binding(get: { service.relockOnSleep },
+                                 set: { service.relockOnSleep = $0; service.applySettings() }))
+                .font(.system(size: 10))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            HStack(spacing: 6) {
+                Text(L("applock.section.idle", "Idle re-lock (min)"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+                Spacer()
+                Stepper(value: Binding(get: { service.idleMinutes },
+                                       set: { service.idleMinutes = $0; service.applySettings() }),
+                        in: 0...240) {
+                    Text(service.idleMinutes == 0
+                         ? L("applock.section.never", "Never")
+                         : String(service.idleMinutes))
+                        .font(.system(size: 10, design: .monospaced))
+                }
+                .controlSize(.mini)
+            }
+            if let status = service.statusText {
+                Text(status)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(10)
+        .background(PanelSurface.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PanelSurface.cardBorder, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Bluetooth Unlock (Sapphire bluetoothUnlock subset)
+
+/// Trusted Bluetooth device acts as a proximity key for the panel lock.
+struct BluetoothUnlockSection: View {
+    @ObservedObject var service: BluetoothUnlockService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "lock.iphone")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("btunlock.section.title", "Bluetooth Unlock"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(service.isNear ? Color.green : PanelSurface.tertiary)
+                        .frame(width: 6, height: 6)
+                    Text(service.isNear
+                         ? L("btunlock.section.near", "Near")
+                         : L("btunlock.section.away", "Away"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.tertiary)
+                }
+            }
+
+            Text(L("btunlock.section.hint", "Unlocks the Lantern panel, not the macOS login screen."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            if let name = service.trustedDeviceName {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.green)
+                    Text(name)
+                        .font(.system(size: 11))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    if let rssi = service.lastRSSI {
+                        Text("\(rssi) dBm")
+                            .font(.system(size: 9, design: .monospaced))
+                            .foregroundStyle(rssi >= service.rssiThreshold
+                                             ? Color.green : PanelSurface.tertiary)
+                    }
+                    Button {
+                        service.forgetDevice()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(PanelSurface.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(L("btunlock.section.forget", "Forget device"))
+                }
+            } else {
+                Text(L("btunlock.section.choose", "Pick a nearby device to trust:"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+                if service.knownDevices.isEmpty {
+                    Text(L("btunlock.section.scanning", "Scanning… enable Bluetooth Radar to see devices."))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.tertiary)
+                } else {
+                    ForEach(service.knownDevices) { entry in
+                        Button {
+                            service.trust(entry)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(PanelSurface.accent)
+                                Text(entry.name)
+                                    .font(.system(size: 11))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Spacer()
+                                Text("\(entry.rssi) dBm")
+                                    .font(.system(size: 9, design: .monospaced))
+                                    .foregroundStyle(PanelSurface.tertiary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            HStack(spacing: 6) {
+                Text(L("btunlock.section.threshold", "Near threshold (dBm)"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+                Spacer()
+                Stepper(value: Binding(get: { service.rssiThreshold },
+                                       set: { service.rssiThreshold = $0 }),
+                        in: -90...(-30), step: 5) {
+                    Text("\(service.rssiThreshold)")
+                        .font(.system(size: 10, design: .monospaced))
+                }
+                .controlSize(.mini)
+            }
+            Toggle(L("btunlock.section.unlockNear", "Unlock panel when near"),
+                   isOn: Binding(get: { service.unlockOnNear },
+                                 set: { service.unlockOnNear = $0 }))
+                .font(.system(size: 10))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            Toggle(L("btunlock.section.lockFar", "Re-lock when device leaves"),
+                   isOn: Binding(get: { service.lockOnFar },
+                                 set: { service.lockOnFar = $0 }))
+                .font(.system(size: 10))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            if let status = service.statusText {
+                Text(status)
+                    .font(.system(size: 10))
+                    .foregroundStyle(service.isNear ? Color.green : PanelSurface.tertiary)
+            }
+        }
+        .padding(10)
+        .background(PanelSurface.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PanelSurface.cardBorder, lineWidth: 1)
+        )
+    }
+}
+
+
+// MARK: - Custom HUD (Sapphire hud subset)
+
+/// Settings for the custom volume HUD that appears when using volume keys.
+struct HUDSection: View {
+    @ObservedObject var service: HUDService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "dial.medium.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("hud.section.title", "Custom HUD"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text(service.lastTrigger)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.tertiary)
+                    .lineLimit(1)
+            }
+
+            Text(L("hud.section.hint", "Shows a custom volume indicator when you press the volume keys. System HUD stays on."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            HStack(spacing: 6) {
+                Text(L("hud.section.style", "Style"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+                Spacer()
+                Picker("", selection: Binding(
+                    get: { service.style },
+                    set: { service.style = $0 }
+                )) {
+                    Text(L("hud.style.bar", "Bar")).tag(HUDService.Style.bar)
+                    Text(L("hud.style.dots", "Dots")).tag(HUDService.Style.dots)
+                    Text(L("hud.style.thin", "Thin")).tag(HUDService.Style.thin)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+                .controlSize(.mini)
+            }
+
+            HStack(spacing: 6) {
+                Text(L("hud.section.duration", "Duration (s)"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+                Spacer()
+                Stepper(value: Binding(
+                    get: { service.duration },
+                    set: { service.duration = $0 }
+                ), in: 1...6, step: 0.5) {
+                    Text(String(format: "%.1f", service.duration))
+                        .font(.system(size: 10, design: .monospaced))
+                }
+                .controlSize(.mini)
+            }
+
+            Toggle(L("hud.section.accent", "Use accent color"),
+                   isOn: Binding(get: { service.useAccentColor },
+                                 set: { service.useAccentColor = $0 }))
+                .font(.system(size: 10))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+
+            Button {
+                service.preview()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "eye")
+                        .font(.system(size: 10))
+                    Text(L("hud.section.preview", "Preview HUD"))
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .padding(.vertical, 5)
+                .padding(.horizontal, 10)
+                .background(PanelSurface.selectedTabBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(10)
+        .background(PanelSurface.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PanelSurface.cardBorder, lineWidth: 1)
+        )
+    }
+}
+
+
+// MARK: - Keyboard Shortcuts (Sapphire keyboardShortcuts subset)
+
+/// Captures a key combination: Esc cancels, Delete clears, any other key
+/// commits with its modifier flags. Uses a local event monitor so it only
+/// listens while the user is recording in this panel.
+struct HotkeyRecorder: View {
+    let onCapture: (UInt32, UInt32) -> Void
+    let onClear: () -> Void
+    let onCancel: () -> Void
+
+    @State private var monitor: Any?
+
+    var body: some View {
+        Text(L("hotkey.record.hint", "Press a combo…"))
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.white)
+            .padding(.vertical, 5)
+            .padding(.horizontal, 10)
+            .background(Color.accentColor.opacity(0.85))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .onAppear {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    if event.keyCode == 53 {           // Esc
+                        DispatchQueue.main.async { onCancel() }
+                        return nil
+                    }
+                    if event.keyCode == 51 {           // Delete/Backspace
+                        DispatchQueue.main.async { onClear() }
+                        return nil
+                    }
+                    // Require at least one modifier to avoid binding a bare key.
+                    let mods = HotkeyCombo.carbonModifiers(event.modifierFlags)
+                    if mods != 0 {
+                        let keyCode = UInt32(event.keyCode)
+                        DispatchQueue.main.async { onCapture(keyCode, mods) }
+                    }
+                    return nil   // swallow while recording
+                }
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
+    }
+}
+
+/// Central list of every global hotkey, with record / clear and conflict hints.
+struct ShortcutsSection: View {
+    @ObservedObject var service: HotkeyService
+    @State private var recording: AppFeature?
+    @State private var conflictMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "command")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("hotkey.section.title", "Keyboard Shortcuts"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if let last = service.lastTriggered {
+                    Text(last)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.green)
+                        .lineLimit(1)
+                }
+            }
+
+            Text(L("hotkey.section.hint", "Global hotkeys work anywhere on your Mac. Record a combo, or Delete to clear."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            ForEach(HotkeyService.bindableActions) { action in
+                HStack(spacing: 8) {
+                    Text(L(action.labelKey, action.labelFallback))
+                        .font(.system(size: 11))
+                        .foregroundStyle(PanelSurface.primary)
+                        .lineLimit(1)
+                    Spacer()
+                    if recording == action.feature {
+                        HotkeyRecorder(
+                            onCapture: { keyCode, mods in
+                                let conflicts = service.conflicts(for: keyCode, modifiers: mods, excluding: action.feature)
+                                if let first = conflicts.first {
+                                    conflictMessage = L("hotkey.conflict.prefix", "Already used by:")
+                                        + " " + L(first.labelKey, first.labelFallback)
+                                } else {
+                                    service.setBinding(action, keyCode: keyCode, modifiers: mods)
+                                    conflictMessage = nil
+                                }
+                                recording = nil
+                            },
+                            onClear: {
+                                service.clearBinding(action)
+                                recording = nil
+                            },
+                            onCancel: { recording = nil }
+                        )
+                    } else if let combo = service.binding(for: action.feature) {
+                        Button {
+                            recording = action.feature
+                            conflictMessage = nil
+                        } label: {
+                            Text(HotkeyCombo.display(keyCode: combo.keyCode, modifiers: combo.modifiers))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.white)
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 8)
+                                .background(PanelSurface.selectedTabBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button {
+                            recording = action.feature
+                            conflictMessage = nil
+                        } label: {
+                            Text(L("hotkey.record", "Record…"))
+                                .font(.system(size: 10))
+                                .foregroundStyle(PanelSurface.tertiary)
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 8)
+                                .background(PanelSurface.cardBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            if let msg = conflictMessage {
+                Text(msg)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+
+            Text(L("hotkey.section.scope", "Shortcuts trigger Lantern actions only; system shortcuts are untouched."))
+                .font(.system(size: 9))
+                .foregroundStyle(PanelSurface.tertiary)
+        }
+        .padding(10)
+        .background(PanelSurface.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PanelSurface.cardBorder, lineWidth: 1)
+        )
+    }
+}
+
+
+// MARK: - Archives (Sapphire archives subset)
+
+/// Local archive extraction with a REAL progress bar driven by ditto/unzip/tar.
+struct ArchivesSection: View {
+    @ObservedObject var service: ArchiveService
+    @State private var password = ""
+
+    private var isBusy: Bool {
+        service.phase == .listing || service.phase == .extracting
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "archivebox")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("archive.section.title", "Archives"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                phaseBadge()
+            }
+
+            Text(L("archive.section.hint", "Extract ZIP / tar locally with real progress. No upload, no backend."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            HStack(spacing: 6) {
+                Button {
+                    chooseArchive()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 10))
+                        Text(L("archive.section.pick", "Choose Archive…"))
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .padding(.vertical, 5)
+                    .padding(.horizontal, 10)
+                    .background(PanelSurface.selectedTabBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isBusy)
+
+                if isBusy {
+                    Button {
+                        service.cancel()
+                    } label: {
+                        Text(L("archive.section.cancel", "Cancel"))
+                            .font(.system(size: 11, weight: .medium))
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 10)
+                            .background(PanelSurface.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                } else if service.phase == .done {
+                    Button {
+                        service.revealDestination()
+                    } label: {
+                        Text(L("archive.section.reveal", "Show in Finder"))
+                            .font(.system(size: 11, weight: .medium))
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 10)
+                            .background(PanelSurface.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !service.archiveName.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.zipper")
+                            .font(.system(size: 10))
+                            .foregroundStyle(PanelSurface.secondary)
+                        Text(service.archiveName)
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        if service.total > 0 {
+                            Text("\(service.processed)/\(service.total)")
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundStyle(PanelSurface.tertiary)
+                        }
+                    }
+
+                    if service.total > 0 {
+                        ProgressView(value: Double(service.processed), total: Double(service.total))
+                            .progressViewStyle(.linear)
+                            .controlSize(.small)
+                        HStack {
+                            Text(String(format: "%.0f%%", (service.progress ?? 0) * 100))
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundStyle(PanelSurface.secondary)
+                            Spacer()
+                            Text(L("archive.section.of", "of") + " \(service.total) " + L("archive.section.entries", "entries"))
+                                .font(.system(size: 9))
+                                .foregroundStyle(PanelSurface.tertiary)
+                        }
+                    } else if isBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+
+                    if !service.statusText.isEmpty {
+                        Text(service.statusText)
+                            .font(.system(size: 10))
+                            .foregroundStyle(service.phase == .failed ? Color.orange : PanelSurface.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                .padding(8)
+                .background(PanelSurface.cardBackground.opacity(0.6))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
+            if service.needsPassword {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("archive.password.hint", "Password protected — enter password to extract:"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.secondary)
+                    HStack(spacing: 6) {
+                        SecureField(L("archive.password.field", "Password"), text: $password)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11))
+                        Button {
+                            let url = URL(fileURLWithPath: service.archivePath)
+                            let pwd = password
+                            password = ""
+                            service.extract(url, password: pwd)
+                        } label: {
+                            Text(L("archive.password.extract", "Extract"))
+                                .font(.system(size: 11, weight: .medium))
+                                .padding(.vertical, 4)
+                                .padding(.horizontal, 10)
+                                .background(PanelSurface.selectedTabBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(password.isEmpty)
+                    }
+                }
+            }
+
+            HStack(spacing: 6) {
+                Text(L("archive.section.destination", "Extract to"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+                Spacer()
+                Picker("", selection: Binding(
+                    get: { service.destinationMode },
+                    set: { service.destinationMode = $0 }
+                )) {
+                    Text(L("archive.dest.downloads", "Downloads")).tag("downloads")
+                    Text(L("archive.dest.alongside", "Beside archive")).tag("alongside")
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 170)
+                .controlSize(.mini)
+            }
+
+            Toggle(L("archive.section.trash", "Move archive to Trash when done"),
+                   isOn: Binding(get: { service.moveToTrashWhenDone },
+                                 set: { service.moveToTrashWhenDone = $0 }))
+                .font(.system(size: 10))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+        .padding(10)
+        .background(PanelSurface.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PanelSurface.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private func phaseBadge() -> some View {
+        let text: String
+        let color: Color
+        switch service.phase {
+        case .idle:
+            text = L("archive.phase.idle", "Ready"); color = PanelSurface.tertiary
+        case .listing:
+            text = L("archive.phase.listing", "Counting…"); color = PanelSurface.secondary
+        case .extracting:
+            text = L("archive.phase.extracting", "Extracting…"); color = PanelSurface.accent
+        case .done:
+            text = L("archive.phase.done", "Done"); color = .green
+        case .failed:
+            text = L("archive.phase.failed", "Failed"); color = .orange
+        case .cancelled:
+            text = L("archive.phase.cancelled", "Cancelled"); color = PanelSurface.secondary
+        }
+        return Text(text)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(color)
+    }
+
+    private func chooseArchive() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = ArchiveService.archiveExtensions.compactMap { UTType(filenameExtension: $0) }
+        panel.title = L("archive.panel.title", "Choose an archive to extract")
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            DispatchQueue.main.async {
+                self.password = ""
+                service.extract(url)
+            }
+        }
+    }
+}
+
+
+// MARK: - Emoji Picker (Sapphire emoji subset)
+
+/// Entry point for the floating emoji picker. Shows permission state and a
+/// manual shortcode field; the real picker is a separate interactive panel.
+struct EmojiSection: View {
+    @ObservedObject var service: EmojiService
+    @State private var manualCode = ""
+
+    private var hasAccess: Bool { AXIsProcessTrusted() }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "face.smiling")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("emoji.section.title", "Emoji Picker"))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(hasAccess ? Color.green : Color.orange)
+                        .frame(width: 6, height: 6)
+                    Text(hasAccess
+                         ? L("emoji.section.ready", "Ready")
+                         : L("emoji.section.copyMode", "Clipboard mode"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.tertiary)
+                }
+            }
+
+            Text(L("emoji.section.hint", "Search and type emoji into the app you were using — clipboard untouched."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            Button {
+                service.openPanel()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "face.smiling")
+                        .font(.system(size: 11))
+                    Text(L("emoji.section.open", "Open Emoji Picker"))
+                        .font(.system(size: 11, weight: .medium))
+                    Spacer()
+                    Image(systemName: "arrow.up.right.square")
+                        .font(.system(size: 10))
+                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 10)
+                .background(PanelSurface.selectedTabBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            if !hasAccess {
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.orange)
+                    Text(L("emoji.section.accessHint", "Grant Accessibility to type directly; otherwise emoji are copied."))
+                        .font(.system(size: 9))
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            HStack(spacing: 6) {
+                TextField(L("emoji.section.codePlaceholder", ":shortcode: or text"), text: $manualCode)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 10))
+                Button {
+                    let text = manualCode.trimmingCharacters(in: .whitespaces)
+                    guard !text.isEmpty else { return }
+                    // Resolve :shortcode: to a glyph if it matches a known emoji.
+                    let code = text.replacingOccurrences(of: ":", with: "")
+                    let emoji = EmojiService.allEmoji.first { $0.shortcode == code }
+                    service.typeText(emoji.map { service.glyph(for: $0) } ?? text)
+                    manualCode = ""
+                } label: {
+                    Text(L("emoji.section.type", "Type"))
+                        .font(.system(size: 10, weight: .medium))
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 8)
+                        .background(PanelSurface.selectedTabBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(manualCode.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+
+            if !service.statusText.isEmpty {
+                Text(service.statusText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(hasAccess ? Color.green : PanelSurface.secondary)
+            }
+        }
+        .padding(10)
+        .background(PanelSurface.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PanelSurface.cardBorder, lineWidth: 1)
+        )
+    }
+}
+
 // MARK: - System sound tester (Sapphire subset)
 
 /// Grid of play buttons for the classic macOS alert sounds.
@@ -1291,5 +2158,456 @@ struct NearbySection: View {
         service.sendText(text, to: peer.id)
         copiedTick = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copiedTick = false }
+    }
+}
+
+// MARK: - Storage section
+
+struct StorageSection: View {
+    @ObservedObject var service: StorageService
+
+    private var isBusy: Bool { service.phase == .scanning }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("storage.section.title", "Disk Usage"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(PanelSurface.title)
+                Spacer()
+                phaseBadge()
+            }
+
+            Text(L("storage.section.hint", "Scans your own folders with FileManager. Nothing is uploaded."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            HStack(spacing: 6) {
+                Button {
+                    service.scan()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 10))
+                        Text(isBusy ? L("storage.section.scanning", "Scanning…") : L("storage.section.scan", "Scan Now"))
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .padding(.vertical, 5)
+                    .padding(.horizontal, 10)
+                    .background(PanelSurface.selectedTabBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isBusy)
+
+                if isBusy {
+                    Button {
+                        service.cancel()
+                    } label: {
+                        Text(L("storage.section.cancel", "Cancel"))
+                            .font(.system(size: 11, weight: .medium))
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 10)
+                            .background(PanelSurface.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if let progress = service.progress {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(PanelSurface.cardBackground)
+                        Capsule().fill(PanelSurface.accent)
+                            .frame(width: geo.size.width * CGFloat(progress))
+                    }
+                }
+                .frame(height: 5)
+            }
+
+            if !service.statusText.isEmpty {
+                Text(service.statusText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+            }
+
+            if !service.folders.isEmpty {
+                Divider().background(PanelSurface.separator)
+                Text(L("storage.section.folders", "Folders by size"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.secondary)
+                ForEach(service.folders) { item in
+                    StorageRow(item: item, showPath: true)
+                }
+            }
+
+            if !service.largestFiles.isEmpty {
+                Divider().background(PanelSurface.separator)
+                Text(L("storage.section.largest", "Largest files"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.secondary)
+                ForEach(service.largestFiles) { item in
+                    StorageRow(item: item, showPath: false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func phaseBadge() -> some View {
+        let (text, color): (String, Color) = {
+            switch service.phase {
+            case .idle: return ("—", PanelSurface.tertiary)
+            case .scanning: return (L("storage.phase.scanning", "Scanning"), .blue)
+            case .done: return (L("storage.phase.done", "Done"), .green)
+            case .cancelled: return (L("storage.phase.cancelled", "Cancelled"), .orange)
+            case .failed: return (L("storage.phase.failed", "Failed"), .red)
+            }
+        }()
+        Text(text)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.12))
+            .clipShape(Capsule())
+    }
+}
+
+private struct StorageRow: View {
+    let item: StorageService.Item
+    let showPath: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: item.isDirectory ? "folder.fill" : "doc.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(item.isDirectory ? .cyan : PanelSurface.tertiary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.name)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(PanelSurface.title)
+                    .lineLimit(1)
+                if showPath {
+                    Text(item.path)
+                        .font(.system(size: 9))
+                        .foregroundStyle(PanelSurface.tertiary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            Text(item.formattedSize)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(PanelSurface.secondary)
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
+        }
+        .help(item.path)
+    }
+}
+
+// MARK: - Media Optimizer section
+
+struct MediaOptimizerSection: View {
+    @ObservedObject var service: MediaOptimizerService
+    @State private var selectedURL: URL?
+    @State private var showPicker = false
+
+    private var isBusy: Bool { service.phase == .working }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(PanelSurface.accent)
+                Text(L("media.section.title", "Media Optimizer"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(PanelSurface.title)
+                Spacer()
+                phaseBadge()
+            }
+
+            Text(L("media.section.hint", "Shrink images, transcode video/audio, extract text with OCR. Everything stays on this Mac."))
+                .font(.system(size: 10))
+                .foregroundStyle(PanelSurface.tertiary)
+
+            // File picker
+            HStack(spacing: 8) {
+                Button {
+                    showPicker = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 10))
+                        Text(selectedURL?.lastPathComponent ?? L("media.section.choose", "Choose File"))
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .padding(.vertical, 5)
+                    .padding(.horizontal, 10)
+                    .background(PanelSurface.selectedTabBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                if let url = selectedURL {
+                    Text("\(service.kind(of: url).label) · \(formatBytes(service.fileSize(url)))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(PanelSurface.tertiary)
+                }
+                Spacer()
+            }
+            .sheet(isPresented: $showPicker) {
+                MediaFilePicker { url in selectedURL = url }
+            }
+
+            // Settings
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(L("media.section.maxEdge", "Max edge"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.secondary)
+                    Spacer()
+                    Stepper(value: $service.maxDimension, in: 512...4096, step: 256) {
+                        Text("\(service.maxDimension) px")
+                            .font(.system(size: 10, design: .monospaced))
+                    }
+                    .controlSize(.mini)
+                }
+                HStack(spacing: 6) {
+                    Text(L("media.section.quality", "JPEG quality"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(PanelSurface.secondary)
+                    Spacer()
+                    Slider(value: $service.jpegQuality, in: 0.3...1.0)
+                        .frame(width: 110)
+                    Text("\(Int(service.jpegQuality * 100))%")
+                        .font(.system(size: 10, design: .monospaced))
+                }
+                Toggle(L("media.section.markdown", "OCR as Markdown list"), isOn: $service.ocrAsMarkdown)
+                    .font(.system(size: 10))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+            }
+
+            // Run
+            HStack(spacing: 6) {
+                Button {
+                    if let url = selectedURL { service.optimize(url: url) }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "wand.and.rays")
+                            .font(.system(size: 10))
+                        Text(L("media.section.run", "Optimize"))
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .padding(.vertical, 5)
+                    .padding(.horizontal, 10)
+                    .background(PanelSurface.selectedTabBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(selectedURL == nil || isBusy)
+            }
+
+            if isBusy {
+                ProgressView(value: service.progress)
+                    .progressViewStyle(.linear)
+                    .controlSize(.small)
+            }
+
+            if !service.statusText.isEmpty {
+                Text(service.statusText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PanelSurface.secondary)
+            }
+
+            // Result
+            if let result = service.lastResult {
+                Divider().background(PanelSurface.separator)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: result.kind.symbol)
+                            .font(.system(size: 10))
+                            .foregroundStyle(PanelSurface.accent)
+                        Text(result.inputName)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PanelSurface.title)
+                            .lineLimit(1)
+                        Spacer()
+                        if let saved = result.savedPercent {
+                            Text("-\(saved)%")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(.green)
+                        }
+                    }
+                    Text("\(formatBytes(result.inputSize)) → \(result.outputName == nil ? "—" : formatBytes(result.outputSize))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(PanelSurface.secondary)
+                    Text(result.note)
+                        .font(.system(size: 9))
+                        .foregroundStyle(PanelSurface.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if result.outputName != nil {
+                        Button {
+                            service.revealLastOutput()
+                        } label: {
+                            Label(L("media.section.reveal", "Show in Downloads"), systemImage: "folder")
+                                .font(.system(size: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(PanelSurface.accent)
+                    }
+                }
+            }
+
+            // OCR
+            if !service.ocrText.isEmpty {
+                Divider().background(PanelSurface.separator)
+                HStack {
+                    Text(L("media.section.ocr", "Recognized Text"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PanelSurface.secondary)
+                    Spacer()
+                    Button {
+                        service.copyOCRToPasteboard()
+                    } label: {
+                        Label(L("media.section.copy", "Copy"), systemImage: "doc.on.doc")
+                            .font(.system(size: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(PanelSurface.accent)
+                }
+                ScrollView {
+                    Text(service.ocrText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(PanelSurface.title)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .frame(maxHeight: 120)
+                .padding(8)
+                .background(PanelSurface.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
+            // History
+            if !service.history.isEmpty {
+                Divider().background(PanelSurface.separator)
+                Text(L("media.section.history", "Recent"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PanelSurface.secondary)
+                ForEach(service.history.prefix(5)) { item in
+                    HStack(spacing: 6) {
+                        Image(systemName: item.kind.symbol)
+                            .font(.system(size: 9))
+                            .foregroundStyle(PanelSurface.tertiary)
+                        Text(item.inputName)
+                            .font(.system(size: 10))
+                            .foregroundStyle(PanelSurface.secondary)
+                            .lineLimit(1)
+                        Spacer()
+                        if let saved = item.savedPercent {
+                            Text("-\(saved)%")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.green)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func phaseBadge() -> some View {
+        let (text, color): (String, Color) = {
+            switch service.phase {
+            case .idle: return (L("media.phase.idle", "Ready"), PanelSurface.tertiary)
+            case .working: return (L("media.phase.working", "Working"), .blue)
+            case .done: return (L("media.phase.done", "Done"), .green)
+            case .failed: return (L("media.phase.failed", "Failed"), .red)
+            }
+        }()
+        Text(text)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.12))
+            .clipShape(Capsule())
+    }
+
+    private func formatBytes(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "0 B" }
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var v = Double(bytes); var i = 0
+        while v >= 1024 && i < units.count - 1 { v /= 1024; i += 1 }
+        return i == 0 ? "\(bytes) B" : String(format: "%.1f %@", v, units[i])
+    }
+}
+
+private struct MediaFilePicker: View {
+    let onPick: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(L("media.picker.title", "Choose an image, video or audio file"))
+                .font(.system(size: 13, weight: .semibold))
+            MediaPickerNSView(onPick: { url in
+                onPick(url)
+                dismiss()
+            })
+            .frame(width: 560, height: 360)
+            HStack {
+                Spacer()
+                Button(L("media.picker.cancel", "Cancel")) { dismiss() }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(16)
+        .frame(width: 600, height: 440)
+    }
+}
+
+private struct MediaPickerNSView: NSViewRepresentable {
+    let onPick: (URL) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let button = NSButton(title: L("media.picker.browse", "Browse…"), target: context.coordinator, action: #selector(Coordinator.browse))
+        button.bezelStyle = .rounded
+        button.frame = NSRect(x: 0, y: 0, width: 560, height: 28)
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 560, height: 360))
+        host.addSubview(button)
+        return host
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    final class Coordinator: NSObject {
+        let onPick: (URL) -> Void
+        init(onPick: @escaping (URL) -> Void) { self.onPick = onPick }
+
+        @objc func browse() {
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = false
+            panel.allowsMultipleSelection = false
+            panel.message = L("media.picker.message", "Choose a media file to optimize")
+            panel.begin { response in
+                guard response == .OK, let url = panel.url else { return }
+                self.onPick(url)
+            }
+        }
     }
 }

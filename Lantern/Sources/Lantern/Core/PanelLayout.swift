@@ -9,7 +9,8 @@ import AppKit
 #endif
 
 public enum PanelLayout {
-    public static let panelSize = CGSize(width: 360, height: 440)
+    // Measured Sapphire 3.7 settings window: 950 × 949 pt.
+    public static let panelSize = CGSize(width: 950, height: 949)
 
     /// Compute a panel origin guaranteed to be fully inside `visible`.
     ///
@@ -36,8 +37,13 @@ public enum PanelLayout {
         let maxX = max(visible.minX, visible.maxX - size.width)
         let maxY = max(visible.minY, visible.maxY - size.height)
 
-        var x = maxX
-        var y = maxY
+        // A settings window opens centred on the screen. The old popover
+        // behaviour (right/top aligned under the menu bar item) is retained
+        // only when an explicit anchor is supplied by legacy callers.
+        var x = visible.midX - size.width / 2
+        var y = visible.midY - size.height / 2
+        x = min(max(visible.minX, x), maxX)
+        y = min(max(visible.minY, y), maxY)
 
         if let midX = anchorMidX {
             let anchored = midX - size.width / 2

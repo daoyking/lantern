@@ -14,6 +14,9 @@ import SwiftUI
 
 struct DynamicIslandFace: View {
     @ObservedObject var service: DynamicIslandService
+    /// When hosted in the real notch stage, the stage owns the background,
+    /// shape, tap gesture and hover morph — the face renders content only.
+    var notchMode: Bool = false
     // Owns the music controller reactively — without observing it, the
     // face would only refresh track changes on the 1s metric tick.
     @ObservedObject var music: MusicControllerService
@@ -41,8 +44,9 @@ struct DynamicIslandFace: View {
 
     private enum IslandSlot { case nextEvent, timer, focus, gemini, volume, cpu, memory, battery, network }
 
-    init(service: DynamicIslandService) {
+    init(service: DynamicIslandService, notchMode: Bool = false) {
         self.service = service
+        self.notchMode = notchMode
         // AppDelegate creates the controller at registration time; tests
         // may run without it, so fall back to a throwaway instance.
         _music = ObservedObject(wrappedValue: MusicControllerService.shared
@@ -82,9 +86,78 @@ struct DynamicIslandFace: View {
     }
 
     var body: some View {
+        if notchMode {
+            // The real notch stage draws the silhouette, handles hover/click
+            // morph and shape. The face contributes content only. A closed
+            // notch is a plain black slab, so content lives in the expanded
+            // state alone (Sapphire's behaviour).
+            notchBody
+        } else {
+            legacyBody
+        }
+    }
+
+    /// Content-only body hosted inside the real notch stage.
+    @ViewBuilder
+    private var notchBody: some View {
+        if service.expanded {
+            notchExpandedContent
+        }
+    }
+
+    /// Sapphire-style expanded stage: a top strip of notch-bar icons plus a
+    /// horizontal row of widget panes (music / weather / calendar / focus),
+    /// separated only by whitespace — Sapphire draws no divider lines.
+    private var notchExpandedContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            notchBar
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
+                .padding(.bottom, 8)
+            widgetStage
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The thin icon strip pinned just under the hardware notch, mirroring
+    /// Sapphire's gear / shelf / focus … battery / volume row.
+    private var notchBar: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "gearshape").widgetBarIcon()
+            Image(systemName: "folder").widgetBarIcon()
+            if showFocus { Image(systemName: "sparkles").widgetBarIcon() }
+            Spacer()
+            if showBattery, service.batteryPercent >= 0 {
+                HStack(spacing: 3) {
+                    Image(systemName: "battery.100").widgetBarIcon()
+                    Text("\(Int(service.batteryPercent))").widgetBarLabel()
+                }
+            }
+            if showVolume, service.volumePercent >= 0 {
+                Image(systemName: volumeIcon).widgetBarIcon()
+            }
+        }
+        .foregroundColor(.white.opacity(0.45))
+    }
+
+    /// Four widget panes in a row, each flexing to fill equal width. Only
+    /// panes with live data / enabled toggles appear; never fabricate data.
+    private var widgetStage: some View {
+        HStack(alignment: .top, spacing: 22) {
+            musicWidget
+            clockWeatherWidget
+            calendarWidget
+            metricsWidget
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The original free-floating island body (kept as a fallback path).
+    private var legacyBody: some View {
         ZStack(alignment: .top) {
-            // Compact = solid black (the notch illusion). Expanded = one
-            // Sapphire glass card with continuous corners.
             ZStack {
                 if service.expanded {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -97,8 +170,6 @@ struct DynamicIslandFace: View {
                 RoundedRectangle(cornerRadius: service.expanded ? 20 : 0, style: .continuous)
                     .stroke(service.expanded ? Color.white.opacity(0.12) : .clear, lineWidth: 1)
             )
-            // The real notch casts no shadow — only the expanded state
-            // floats above the menu bar and gets one.
             .shadow(color: service.expanded ? .black.opacity(0.35) : .clear,
                     radius: 6, y: 2)
 
@@ -235,14 +306,17 @@ struct DynamicIslandFace: View {
     }
 
     private var clockHero: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 3) {
             Text(Self.timeFormatter.string(from: service.now))
-                .font(.system(size: 26, weight: .medium, design: .rounded))
+                .font(.system(size: 34, weight: .light, design: .rounded))
                 .foregroundColor(.white)
+                .monospacedDigit()
             Text(Self.dateFormatter.string(from: service.now))
-                .font(.system(size: 11))
-                .foregroundColor(.white.opacity(0.55))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(.white.opacity(0.45))
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 2)
     }
 
     /// Live metric chips — the Sapphire widget-card primitive.
@@ -264,53 +338,39 @@ struct DynamicIslandFace: View {
             chipValue(slot)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.08))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.white.opacity(0.07))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(Color.white.opacity(0.06), lineWidth: 0.5)
+        )
+        .fixedSize(horizontal: true, vertical: false)
     }
 
-    @ViewBuilder
+    /// Symbol name per slot. Colour is deliberately uniform (soft white) —
+    /// a row of rainbow icons inside a 340pt card reads as noise, not data.
+    /// Only CPU keeps a state colour because load level is the one signal
+    /// where hue carries meaning at a glance.
     private func chipIcon(_ slot: IslandSlot) -> some View {
-        switch slot {
-        case .nextEvent:
-            Image(systemName: "calendar")
-                .font(.system(size: 10))
-                .foregroundColor(.blue)
-        case .timer:
-            Image(systemName: "timer")
-                .font(.system(size: 10))
-                .foregroundColor(.orange)
-        case .focus:
-            Image(systemName: "scope")
-                .font(.system(size: 10))
-                .foregroundColor(.purple)
-        case .gemini:
-            Image(systemName: gemini.voiceMode ? "waveform" : "sparkles")
-                .font(.system(size: 10))
-                .foregroundColor(.cyan)
-        case .volume:
-            Image(systemName: volumeIcon)
-                .font(.system(size: 10))
-                .foregroundColor(service.volumeMuted ? .orange : .white.opacity(0.85))
-        case .cpu:
-            Image(systemName: "cpu.fill")
-                .font(.system(size: 10))
-                .foregroundColor(cpuColor)
-        case .memory:
-            Image(systemName: "memorychip.fill")
-                .font(.system(size: 10))
-                .foregroundColor(.purple)
-        case .battery:
-            Image(systemName: "bolt.fill")
-                .font(.system(size: 10))
-                .foregroundColor(.green)
-        case .network:
-            Image(systemName: "arrow.down")
-                .font(.system(size: 10))
-                .foregroundColor(.teal)
-        }
+        let symbol: String = {
+            switch slot {
+            case .nextEvent: return "calendar"
+            case .timer:     return "timer"
+            case .focus:     return "scope"
+            case .gemini:    return gemini.voiceMode ? "waveform" : "sparkles"
+            case .volume:    return volumeIcon
+            case .cpu:       return "cpu.fill"
+            case .memory:    return "memorychip.fill"
+            case .battery:   return "bolt.fill"
+            case .network:   return "arrow.down"
+            }
+        }()
+        return Image(systemName: symbol)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(slot == .cpu ? cpuColor : .white.opacity(0.55))
     }
 
     @ViewBuilder
@@ -318,8 +378,16 @@ struct DynamicIslandFace: View {
         switch slot {
         case .nextEvent:
             if let reading = calendar.nextEvent {
-                Text("\(Self.eventTimeFormatter.string(from: reading.start)) \(reading.title)")
-                    .chipText()
+                HStack(spacing: 5) {
+                    Text(Self.eventTimeFormatter.string(from: reading.start))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.5))
+                    Text(reading.title)
+                        .chipText()
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: 130, alignment: .leading)
             }
         case .timer:
             Text(timer.caption)
@@ -330,6 +398,8 @@ struct DynamicIslandFace: View {
         case .gemini:
             Text(replySnippet)
                 .chipText()
+                .lineLimit(1)
+                .truncationMode(.tail)
         case .volume:
             Text("\(Int(service.volumePercent))%")
                 .chipText()
@@ -388,10 +458,222 @@ struct DynamicIslandFace: View {
         f.dateFormat = "HH:mm"
         return f
     }()
+
+    private static let monthFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MMM"
+        return f
+    }()
+
+    private static let weekdayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEE"
+        return f
+    }()
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "d"
+        return f
+    }()
+
+    // MARK: - Sapphire widget panes (real data only)
+
+    /// Music pane: album-art square, title/artist, transport controls. The
+    /// art is a symbol tile when no artwork is exposed by the controller —
+    /// never a fabricated cover image.
+    private var musicWidget: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Group {
+                    if let art = music.artwork {
+                        Image(nsImage: art)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(LinearGradient(colors: [.purple.opacity(0.55), .blue.opacity(0.35)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .overlay(Image(systemName: "music.note").font(.system(size: 18)).foregroundColor(.white.opacity(0.9)))
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(music.trackTitle ?? L("island.noMusic", "Not Playing"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white)
+                        .lineLimit(1).truncationMode(.tail)
+                    Text(music.trackArtist ?? L("island.musicHint", "Open Apple Music"))
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.45))
+                        .lineLimit(1).truncationMode(.tail)
+                }
+            }
+            HStack(spacing: 18) {
+                Button { music.previousTrack() } label: {
+                    Image(systemName: "backward.fill").font(.system(size: 11))
+                }
+                Button { music.playPause() } label: {
+                    Image(systemName: music.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                Button { music.nextTrack() } label: {
+                    Image(systemName: "forward.fill").font(.system(size: 11))
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundColor(.white.opacity(0.8))
+            .frame(width: 88)
+        }
+        .frame(width: 210, alignment: .leading)
+    }
+
+    /// Weather pane when the slot is on, otherwise the clock — Sapphire's
+    /// second column is always occupied, and a clock is honest idle content.
+    private var clockWeatherWidget: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if showWeather, let temp = service.weatherTempC {
+                // Sapphire weather card: big symbol + temperature on the
+                // left, condition + wind + humidity stacked on the right.
+                HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: 4) {
+                        if let code = service.weatherCode {
+                            Image(systemName: IslandWeatherService.symbol(for: code))
+                                .font(.system(size: 30, weight: .light))
+                                .foregroundColor(.white.opacity(0.9))
+                        }
+                        Text("\(Int(temp))°")
+                            .font(.system(size: 42, weight: .light, design: .rounded))
+                            .foregroundColor(.white)
+                            .monospacedDigit()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let code = service.weatherCode {
+                            let cond = IslandWeatherService.condition(for: code)
+                            Text(L(cond.key, cond.english))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.white.opacity(0.8))
+                                .lineLimit(1)
+                        }
+                        if let wind = service.weatherWindKmh {
+                            HStack(spacing: 3) {
+                                Image(systemName: "wind").font(.system(size: 9))
+                                Text(String(format: "%.0f km/h", wind)).font(.system(size: 10, design: .monospaced))
+                            }
+                            .foregroundColor(.white.opacity(0.5))
+                        }
+                        if let hum = service.weatherHumidity {
+                            HStack(spacing: 3) {
+                                Image(systemName: "humidity").font(.system(size: 9))
+                                Text("\(hum)%").font(.system(size: 10, design: .monospaced))
+                            }
+                            .foregroundColor(.white.opacity(0.5))
+                        }
+                    }
+                }
+            } else {
+                Text(Self.timeFormatter.string(from: service.now))
+                    .font(.system(size: 40, weight: .light, design: .rounded))
+                    .foregroundColor(.white)
+                    .monospacedDigit()
+                Text(Self.dateFormatter.string(from: service.now))
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.45))
+            }
+        }
+        .frame(width: 210, alignment: .leading)
+    }
+
+    /// Calendar pane, Sapphire-style: big month heading + a real one-week
+    /// strip (today highlighted blue) + the next event. Every date comes from
+    /// Calendar.current — nothing is invented.
+    private var calendarWidget: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(Self.monthFormatter.string(from: service.now))
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .foregroundColor(.blue)
+            HStack(spacing: 9) {
+                ForEach(weekDays, id: \.self) { day in
+                    VStack(spacing: 2) {
+                        Text(Self.weekdayFormatter.string(from: day))
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundColor(.white.opacity(0.4))
+                        Text(Self.dayFormatter.string(from: day))
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(Calendar.current.isDateInToday(day) ? .blue : .white.opacity(0.75))
+                    }
+                    .frame(width: 18)
+                }
+            }
+            if showNextEvent, let event = calendar.nextEvent {
+                HStack(spacing: 6) {
+                    Text(Self.eventTimeFormatter.string(from: event.start))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.5))
+                    Text(event.title)
+                        .font(.system(size: 10))
+                        .foregroundColor(.white)
+                        .lineLimit(1).truncationMode(.tail)
+                }
+            } else {
+                Text(L("island.noEvents", "No events scheduled"))
+                    .font(.system(size: 9))
+                    .foregroundColor(.white.opacity(0.4))
+                    .lineLimit(1)
+            }
+        }
+        .frame(width: 200, alignment: .leading)
+    }
+
+    /// The seven days of the current week, computed live so the highlighted
+    /// day always matches the real system date.
+    private var weekDays: [Date] {
+        let cal = Calendar.current
+        guard let start = cal.dateInterval(of: .weekOfMonth, for: service.now)?.start else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// Metrics pane: Lantern's signature — compact live readings. Sapphire's
+    /// fourth slot is a status widget; here it carries the genuine telemetry.
+    private var metricsWidget: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            metricRow(icon: "cpu.fill", label: "CPU", value: "\(Int(service.cpuPercent))%", color: cpuColor)
+            metricRow(icon: "memorychip.fill", label: "MEM", value: "\(Int(service.memoryPercent))%", color: .white.opacity(0.5))
+            metricRow(icon: "arrow.down", label: "NET", value: String(format: "%.0fK", service.networkDownKBps), color: .white.opacity(0.5))
+            if showBattery, service.batteryPercent >= 0 {
+                metricRow(icon: "bolt.fill", label: "BAT", value: "\(Int(service.batteryPercent))%", color: .white.opacity(0.5))
+            }
+        }
+        .frame(width: 170, alignment: .leading)
+    }
+
+    private func metricRow(icon: String, label: String, value: String, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 10)).foregroundColor(color).frame(width: 14)
+            Text(label).font(.system(size: 9, weight: .medium)).foregroundColor(.white.opacity(0.35)).frame(width: 28, alignment: .leading)
+            Text(value).font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundColor(.white).monospacedDigit()
+        }
+    }
+}
+
+extension View {
+    /// Icon in Sapphire's thin notch-bar strip under the hardware notch.
+    func widgetBarIcon() -> some View {
+        self.font(.system(size: 11, weight: .medium))
+    }
 }
 
 extension Text {
-    /// Shared chip typography: compact, monospaced digits for live values.
+    /// Small numeric label beside a notch-bar icon (e.g. battery percent).
+    func widgetBarLabel() -> some View {
+        self.font(.system(size: 9, weight: .medium, design: .monospaced))
+    }
+
+    /// Shared chip typography: compact digits for live values. Returns Text
+    /// so callers can chain Text-only modifiers; single-line truncation is
+    /// applied at each call site before it widens the chip.
     func chipText() -> Text {
         self.font(.system(size: 11, weight: .medium, design: .monospaced))
             .foregroundColor(.white)

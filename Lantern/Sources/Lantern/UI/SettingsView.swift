@@ -7,6 +7,7 @@ struct SettingsView: View {
     @ObservedObject private var permissions = Permissions.shared
     @AppStorage(DefaultsKey.panelOpacity.rawValue) private var opacity: Double = 1.0
     @AppStorage(DefaultsKey.showAnimations.rawValue) private var showAnimations = true
+    @AppStorage(DefaultsKey.menuBarDividerWidth.rawValue) private var dividerWidth: Double = 20
     @AppStorage("lantern.appLanguage") private var language: AppLanguage = .simplifiedChinese
     @ObservedObject private var update = UpdateChecker.shared
 
@@ -48,6 +49,22 @@ struct SettingsView: View {
                     }
 
                     Toggle(L("settings.animations", "Show Animations"), isOn: $showAnimations)
+                }
+
+                Section(L("settings.menubar", "Menu Bar")) {
+                    // Controls the width of the divider next to the collapse
+                    // arrow. Drag to set how much space separates pinned icons
+                    // from the collapsible region. Takes effect live.
+                    Slider(value: $dividerWidth, in: 6...80, step: 1) {
+                        Text(String(format: L("settings.dividerWidth", "Divider Width: %d pt"),
+                                    Int(dividerWidth)))
+                    }
+                    .onChange(of: dividerWidth) { _, newValue in
+                        MenuBarHiderService.shared.dividerWidth = CGFloat(newValue)
+                    }
+                    Text(L("hint.dividerWidth", "Space next to the « arrow that separates pinned icons from hidden ones."))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section(L("settings.notifications", "Notifications")) {

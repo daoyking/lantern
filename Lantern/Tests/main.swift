@@ -1190,35 +1190,62 @@ do {
         Check.that(nativeAvailable, "macOS 27 resolves MenuBarClientCore")
     }
 
-    // Engine selection mirrors the availability gate.
+    // Native assessment mode is deliberately disabled: with an ad-hoc
+    // signature it hid Lantern's own arrow and every third-party icon even
+    // when all running bundle IDs were allowed. Legacy is the recoverable path.
+    Check.that(!MenuBarHiderService.nativeEngineEnabled, "native engine disabled for this build")
     let service = MenuBarHiderService(feature: .menuBarHider)
     try service.start()
-    let expectedEngine: MenuBarHiderService.EngineKind =
-        nativeAvailable ? .native : .legacy
-    Check.that(service.engineKind == expectedEngine, "engine selected per availability")
+    Check.that(service.engineKind == .legacy, "legacy separator engine selected")
     Check.that(service.isCollapsed == false, "starts expanded")
+
+    // The collapse control is drawn locally: no SF Symbol that can resolve to
+    // nil on macOS 27, and it follows the menu bar template tint.
+    let expandedImage = MenuBarHiderService.toggleImage(collapsed: false)
+    let collapsedImage = MenuBarHiderService.toggleImage(collapsed: true)
+    Check.that(expandedImage.isTemplate && collapsedImage.isTemplate,
+               "toggle images are template images")
+    Check.that(expandedImage.size.width >= 16 && expandedImage.size.height >= 12,
+               "toggle image has a visible footprint")
+    Check.that(MenuBarHiderService.toggleButtonLength == NSStatusItem.squareLength,
+               "toggle owns a square status item")
+
+    // Default divider length is user-adjustable and persisted.
+    Check.that(MenuBarHiderService.defaultDividerWidth == 20,
+               "divider default length is 20 pt")
+    let widthBefore = service.dividerWidth
+    service.dividerWidth = 42
+    let persistedWidth = UserDefaults.standard.double(forKey: MenuBarHiderService.dividerWidthKey)
+    Check.that(abs(persistedWidth - 42) < 0.001, "divider length persists")
+    service.dividerWidth = widthBefore
 
     // Legacy path math: inflation covers the widest screen, bounded at 10k.
     let widest = NSScreen.screens.map { $0.frame.width }.max() ?? 1_728
     let expectedLength = max(500, min(widest * 2, 10_000))
     Check.that(expectedLength >= 500 && expectedLength <= 10_000, "collapse length bounded")
 
-    if nativeAvailable {
-        // Native collapse: assertion activates asynchronously; poll briefly.
-        service.collapse()
-        let deadline = Date().addingTimeInterval(2.0)
-        while !service.isCollapsed && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
-        Check.that(service.isCollapsed, "native collapse holds an assertion")
-        service.expand()
-        Check.that(!service.isCollapsed, "expand releases the bar")
-        Check.that(!MenuBarHiderService.hasLiveAssertion, "assertion handle cleared after expand")
-    } else {
-        // Legacy engine: separator inflation path.
-        service.collapse()
-        Check.that(service.isCollapsed, "legacy collapse flips state")
-        service.expand()
-        Check.that(!service.isCollapsed, "legacy expand restores")
-    }
+    // Legacy engine: separator inflation path. Never activate the native
+    // assertion in tests — a failed allow-list can hide the user's status
+    // items until the machine is rebooted.
+    service.collapse()
+    Check.that(service.isCollapsed, "legacy collapse flips state")
+    Check.that(MenuBarHiderService.hasLiveAssertion == false, "no native assertion held")
+    service.expand()
+    Check.that(!service.isCollapsed, "legacy expand restores")
+
+    // User-managed hide list: kept for a future signed native build.
+    service.refreshAvailableApps()
+    Check.that(service.availableApps.allSatisfy { !$0.bundleID.isEmpty }, "available apps have bundle IDs")
+    service.hiddenBundleIDs = []
+    Check.that(service.hiddenBundleIDs.isEmpty, "hide list defaults to empty (hide nothing)")
+    let testBid = "com.example.hidden.app"
+    service.setHidden(testBid, hidden: true)
+    Check.that(service.isHidden(bundleID: testBid), "setHidden opts an app in")
+    let persisted = UserDefaults.standard.array(forKey: MenuBarHiderService.hiddenBundleIDsKey) as? [String] ?? []
+    Check.that(persisted.contains(testBid), "hide list persists to defaults")
+    service.setHidden(testBid, hidden: false)
+    Check.that(!service.isHidden(bundleID: testBid), "setHidden opts an app out")
+    service.hiddenBundleIDs = []
 
     // Feature semantics: status-type, tools group, registered defaults.
     Check.that(AppFeature.menuBarHider.group == .tools, "menuBarHider lives in tools")
@@ -1227,6 +1254,79 @@ do {
 
     try service.stop()
     Check.that(!service.isCollapsed, "stop expands before teardown")
+}
+
+// ▶39 Appearance: every control maps to a real notch-engine input, persists,
+// clamps to range, and size overrides only touch geometry when opted in.
+print("▶39 Notch appearance (real, persisted, live-applicable)")
+do {
+    let suite = "lantern.test.appearance.\(UUID().uuidString)"
+    let appearance = NotchAppearance(suiteName: suite)
+
+    // Defaults match the previous hard-coded engine values.
+    Check.that(appearance.expandedWidth == 1040, "expanded width default 1040")
+    Check.that(appearance.expandedExtraHeight == 105, "extra height default 105")
+    Check.that(abs(appearance.hoverScale - 1.10) < 0.001, "hover scale default 1.10")
+    Check.that(appearance.closedCornerRadius == 8, "closed radius default 8")
+    Check.that(appearance.expandedCornerRadius == 24, "expanded radius default 24")
+    Check.that(appearance.springProfile == .snappy, "spring default snappy")
+    Check.that(!appearance.useCustomSize, "size override off by default")
+
+    // Persistence via isolated suite.
+    appearance.expandedWidth = 1200
+    appearance.hoverScale = 1.25
+    appearance.springProfile = .bouncy
+    let reloaded = NotchAppearance(suiteName: suite)
+    Check.that(reloaded.expandedWidth == 1200, "expanded width persists")
+    Check.that(abs(reloaded.hoverScale - 1.25) < 0.001, "hover scale persists")
+    Check.that(reloaded.springProfile == .bouncy, "spring profile persists")
+
+    // Range clamping via the explicit safety net (sliders bind to ranges too).
+    appearance.expandedWidth = 9_999
+    appearance.hoverScale = 0.1
+    appearance.clampAll()
+    Check.that(appearance.expandedWidth == NotchAppearance.Ranges.expandedWidth.upperBound,
+               "expanded width clamped to range")
+    Check.that(appearance.hoverScale == NotchAppearance.Ranges.hoverScale.lowerBound,
+               "hover scale clamped to range")
+
+    // Resolver actually consumes the values (no decorative knobs).
+    let geo = NotchGeometry(cameraWidth: 200, bandHeight: 32, closedWidth: 204, scale: 2)
+    let tuned = NotchStateResolver(geometry: geo, appearance: appearance)
+    let expanded = tuned.targets(for: .clickExpanded)
+    Check.that(expanded.width == CGFloat(appearance.expandedWidth),
+               "resolver uses persisted expanded width")
+    Check.that(expanded.bottomCornerRadius == CGFloat(appearance.expandedCornerRadius),
+               "resolver uses persisted expanded radius")
+
+    let hoverTuned = NotchStateResolver(
+        geometry: geo, expandedWidth: 1040, expandedExtraHeight: 105,
+        hoverScale: 1.30, closedCornerRadius: 8, expandedCornerRadius: 24)
+    let hover = hoverTuned.targets(for: .hoverExpanded)
+    Check.that(abs(hover.width - geo.closedWidth * 1.30) < 0.01,
+               "resolver uses hover scale")
+    Check.that(hover.topCornerRadius == 9, "resolver uses closed radius + 1 on hover")
+
+    // Size override only rewrites geometry when explicitly enabled.
+    let untouched = appearance.geometryOverride(geo)
+    Check.that(untouched == geo, "override off keeps measured geometry")
+    appearance.useCustomSize = true
+    appearance.customClosedWidth = 250
+    appearance.customBandHeight = 40
+    let overridden = appearance.geometryOverride(geo)
+    Check.that(overridden.closedWidth == 250 && overridden.bandHeight == 40,
+               "override on rewrites closed size")
+
+    // Spring profile round-trips every named case.
+    for p in [NotchSpringProfile.snappy, .fluid, .bouncy, .calm] {
+        Check.that(NotchSpringProfile(rawValue: p.rawValue) == p, "spring \(p.rawValue) round-trips")
+        Check.that(!p.displayName.isEmpty && !p.feelDescription.isEmpty,
+                   "spring \(p.rawValue) has UI copy")
+    }
+
+    appearance.resetAll()
+    Check.that(appearance.expandedWidth == 1040, "reset restores width default")
+    Check.that(!appearance.useCustomSize, "reset disables override")
 }
 
 cleanFeaturePrefs()

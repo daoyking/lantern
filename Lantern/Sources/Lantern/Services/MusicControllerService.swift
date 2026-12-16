@@ -30,6 +30,10 @@ public final class MusicControllerService: BaseFeatureService {
     @Published public private(set) var trackTitle: String?
     @Published public private(set) var trackArtist: String?
     @Published public private(set) var isPlaying: Bool = false
+    /// Real album artwork of the current track, exported by AppleScript to a
+    /// temp file and loaded here. Nil when the player exposes none — the UI
+    /// falls back to a symbol tile, never a fabricated cover.
+    @Published public private(set) var artwork: NSImage?
 
     // MARK: - Media-key encoding (pure, unit-tested)
 
@@ -90,6 +94,9 @@ public final class MusicControllerService: BaseFeatureService {
             trackTitle = nil
             trackArtist = nil
             isPlaying = false
+            artwork = nil
+            Self.lastArtworkKey = nil
+            Self.deleteArtworkCache()
         }
     }
 
@@ -110,13 +117,83 @@ public final class MusicControllerService: BaseFeatureService {
     private func pollNow() {
         pollQueue.async { [weak self] in
             let reading = Self.readNowPlaying()
+            let title = reading?.title
+            let artist = reading?.artist
+            let playing = reading?.playing ?? false
+
+            // Artwork export is an expensive Apple event — only when the
+            // track identity changes. Cache by "title|artist" avoids a
+            // osascript round-trip on every 2s tick.
+            let key = (title?.isEmpty == false) ? "\(title ?? "")|\(artist ?? "")" : ""
+            var loadedArt: NSImage?
+            if !key.isEmpty, key != Self.lastArtworkKey {
+                loadedArt = Self.exportArtwork()
+                Self.lastArtworkKey = key
+            } else if key.isEmpty {
+                Self.lastArtworkKey = nil
+            }
+
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.trackTitle = reading?.title
-                self.trackArtist = reading?.artist
-                self.isPlaying = reading?.playing ?? false
+                self.trackTitle = title
+                self.trackArtist = artist
+                self.isPlaying = playing
+                if !key.isEmpty {
+                    self.artwork = loadedArt ?? (self.lastArtKey == key ? self.artwork : nil)
+                    self.lastArtKey = key
+                } else {
+                    self.artwork = nil
+                    self.lastArtKey = ""
+                }
             }
         }
+    }
+
+    /// Main-thread mirror of the last artwork key, so a track whose export
+    /// failed doesn't keep a stale cover from the previous track.
+    private var lastArtKey: String = ""
+
+    private static var lastArtworkKey: String?
+    private static var artworkCacheURL: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("lantern_artwork.tiff")
+    }
+    private static func deleteArtworkCache() {
+        try? FileManager.default.removeItem(at: artworkCacheURL)
+    }
+
+    /// Asks Music/Spotify to write the current track's artwork as TIFF into
+    /// our temp file, then loads it. Returns nil on any failure (no artwork,
+    /// player not running, script wedged) — the caller shows a symbol tile.
+    private static func exportArtwork() -> NSImage? {
+        deleteArtworkCache()
+        let running = NSWorkspace.shared.runningApplications
+        let source: String
+        if running.contains(where: { $0.bundleIdentifier == "com.apple.Music" }) {
+            source = """
+            tell application "Music"
+                if (count of artworks of current track) > 0 then
+                    set d to data of artwork 1 of current track
+                    set f to open for access POSIX file "\(artworkCacheURL.path)" with write permission
+                    set eof f to 0
+                    write d to f
+                    close access f
+                end if
+            end tell
+            """
+        } else if running.contains(where: { $0.bundleIdentifier == "com.spotify.client" }) {
+            // Spotify exposes artworkUrl, not embedded data — download it.
+            source = """
+            tell application "Spotify"
+                set u to artworkUrl of current track
+            end tell
+            do shell script "curl -sL -o '\(artworkCacheURL.path)' '" & u & "'"
+            """
+        } else {
+            return nil
+        }
+        _ = runAppleScript(source)  // best-effort; file presence decides
+        guard let img = NSImage(contentsOf: artworkCacheURL) else { return nil }
+        return img
     }
 
     struct Reading { let title: String; let artist: String; let playing: Bool }

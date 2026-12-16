@@ -89,6 +89,16 @@ public final class SoundMixerService: BaseFeatureService {
         return defaultDevice
     }
     
+    /// Live system output volume (0...1), read straight from Core Audio.
+    /// Unlike the cached `volume` property this always reflects changes made
+    /// by hardware media keys, so HUD overlays can display the real level.
+    public func currentSystemVolume() -> CGFloat {
+        CGFloat(getMasterVolume())
+    }
+
+    /// Whether the current default output device is muted.
+    public func isSystemMutedNow() -> Bool { isSystemMuted() }
+
     private func getMasterVolume() -> Float32 {
         guard let device = getDefaultDevice() else { return 0.5 }
         
