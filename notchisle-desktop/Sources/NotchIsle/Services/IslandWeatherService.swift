@@ -20,6 +20,11 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
     /// Nil means no reading yet (or location denied) — the slot hides.
     @Published public private(set) var temperatureC: Double?
     @Published public private(set) var weatherCode: Int?
+    /// Sapphire 天气块的完整数据：风速 / 湿度 / 体感 / 城市名。
+    @Published public private(set) var windKmh: Double?
+    @Published public private(set) var humidity: Double?
+    @Published public private(set) var apparentC: Double?
+    @Published public private(set) var cityName: String?
 
     private let manager = CLLocationManager()
     private var fetchTimer: Timer?
@@ -50,6 +55,9 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
             fetchTimer = nil
             temperatureC = nil
             weatherCode = nil
+            windKmh = nil
+            humidity = nil
+            apparentC = nil
         }
     }
 
@@ -64,12 +72,31 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
     private func ensureAuthorization() {
         switch manager.authorizationStatus {
         case .notDetermined:
+            // 先照常申请（展开手势下可能弹出授权框），同时立刻用
+            // 默认城市兜底 —— LSUIElement 下弹窗常被系统丢弃，
+            // notDetermined 又不会回调初始状态，不兜底就永远"获取中"。
             manager.requestWhenInUseAuthorization()
+            fetchFallbackWeather()
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         default:
-            break // denied / restricted — slot stays hidden, no nagging
+            // 定位被拒/不可用：退回默认城市坐标，天气块不至于一直
+            // "正在获取"（旧版在 denied 态下永远拿不到天气）。
+            fetchFallbackWeather()
         }
+    }
+
+    /// 默认城市（武汉）。定位不可用时的兜底；城市名也走默认值，
+    /// 不依赖 CLGeocoder。
+    static let fallbackLatitude = 30.5928
+    static let fallbackLongitude = 114.3055
+    static let fallbackCityName = "武汉"
+
+    private func fetchFallbackWeather() {
+        guard temperatureC == nil else { return }   // 已有读数就不覆盖
+        cityName = Self.fallbackCityName
+        fetchWeather(latitude: Self.fallbackLatitude,
+                     longitude: Self.fallbackLongitude)
     }
 
     // MARK: - CoreLocation
@@ -79,7 +106,7 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         default:
-            break
+            fetchFallbackWeather()
         }
     }
 
@@ -87,10 +114,24 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
         guard let location = locations.last else { return }
         fetchWeather(latitude: location.coordinate.latitude,
                      longitude: location.coordinate.longitude)
+        reverseGeocodeCity(location)
+    }
+
+    /// CLGeocoder 反查城市名（系统 key-less）；失败静默保留旧值。
+    private var geocoder = CLGeocoder()
+    private func reverseGeocodeCity(_ location: CLLocation) {
+        geocoder.cancelGeocode()
+        geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, _ in
+            let name = placemarks?.first.flatMap { $0.locality ?? $0.name }
+            DispatchQueue.main.async {
+                self?.cityName = name
+            }
+        }
     }
 
     public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Keep the last reading; the next timer tick retries.
+        // 定位失败同样退回默认城市；已有读数时不覆盖。
+        fetchFallbackWeather()
     }
 
     // MARK: - Open-Meteo (key-less)
@@ -100,7 +141,7 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
         comps?.queryItems = [
             URLQueryItem(name: "latitude", value: String(format: "%.3f", latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.3f", longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m,apparent_temperature"),
             URLQueryItem(name: "timezone", value: "auto"),
         ]
         guard let url = comps?.url else { return }
@@ -109,6 +150,9 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
             DispatchQueue.main.async {
                 self.temperatureC = parsed.temp
                 self.weatherCode = parsed.code
+                self.windKmh = parsed.wind
+                self.humidity = parsed.humidity
+                self.apparentC = parsed.apparent
             }
         }.resume()
     }
@@ -119,13 +163,19 @@ public final class IslandWeatherService: NSObject, ObservableObject, CLLocationM
         struct Current: Codable {
             let temperature_2m: Double
             let weather_code: Int
+            let wind_speed_10m: Double?
+            let relative_humidity_2m: Double?
+            let apparent_temperature: Double?
         }
         let current: Current
     }
 
-    static func parse(_ data: Data) -> (temp: Double, code: Int)? {
+    static func parse(_ data: Data) -> (temp: Double, code: Int, wind: Double?, humidity: Double?, apparent: Double?)? {
         guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
-        return (payload.current.temperature_2m, payload.current.weather_code)
+        return (payload.current.temperature_2m, payload.current.weather_code,
+                payload.current.wind_speed_10m,
+                payload.current.relative_humidity_2m,
+                payload.current.apparent_temperature)
     }
 
     /// WMO weather interpretation codes → SF Symbol names.

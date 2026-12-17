@@ -419,6 +419,20 @@ if let parsed = IslandWeatherService.parse(sampleData) {
 }
 Check.that(IslandWeatherService.parse(Data("{}".utf8)) == nil, "缺 current 字段应返回 nil")
 Check.that(IslandWeatherService.parse(Data("not json".utf8)) == nil, "坏 JSON 应返回 nil")
+// 新字段（Sapphire 天气块：风速/湿度/体感）可缺省、可解析
+if let rich = IslandWeatherService.parse(#"{"current":{"temperature_2m":11.0,"weather_code":2,"wind_speed_10m":12.3,"relative_humidity_2m":58,"apparent_temperature":9.7}}"#.data(using: .utf8)!) {
+    Check.that(abs(rich.wind! - 12.3) < 0.001, "风速应解析为 12.3，实际 \(String(describing: rich.wind))")
+    Check.that(abs(rich.humidity! - 58) < 0.001, "湿度应解析为 58，实际 \(String(describing: rich.humidity))")
+    Check.that(abs(rich.apparent! - 9.7) < 0.001, "体感应解析为 9.7，实际 \(String(describing: rich.apparent))")
+} else {
+    Check.that(false, "富样例 JSON 应解析成功")
+}
+if let bare = IslandWeatherService.parse(sampleData) {
+    Check.that(bare.wind == nil && bare.humidity == nil && bare.apparent == nil,
+               "缺新字段时应为 nil（向后兼容），实际 \(String(describing: bare.wind))")
+} else {
+    Check.that(false, "旧样例仍应解析成功")
+}
 // WMO 码 → SF Symbol
 Check.that(IslandWeatherService.symbol(for: 0) == "sun.max.fill", "晴应映射 sun.max.fill")
 Check.that(IslandWeatherService.symbol(for: 2) == "cloud.sun.fill", "少云应映射 cloud.sun.fill")
@@ -1227,6 +1241,113 @@ do {
 
     try service.stop()
     Check.that(!service.isCollapsed, "stop expands before teardown")
+}
+
+// ▶40 音乐封面：AppleScript raw data «data PNGf…» hex 解析
+print("▶40 音乐封面 raw data hex 解析")
+let pngMagic = "89504E470D0A1A0A0000000D49484452"
+let sampleArtwork = "«data PNGf\(pngMagic)0000»\n"
+if let parsedArt = MusicControllerService.parseArtworkHex(sampleArtwork) {
+    Check.that(parsedArt.count == (pngMagic.count + 4) / 2, "hex 载荷应解析出 \(pngMagic.count / 2 + 2) 字节，实际 \(parsedArt.count)")
+    Check.that(parsedArt.prefix(4) == Data([0x89, 0x50, 0x4E, 0x47]), "首四字节应为 PNG 魔数")
+} else {
+    Check.that(false, "PNGf raw data 样例应解析成功")
+}
+Check.that(MusicControllerService.parseArtworkHex("«data PNGfXYZ»") == nil, "奇数长度 hex 应返回 nil")
+Check.that(MusicControllerService.parseArtworkHex("") == nil, "空输出应返回 nil")
+Check.that(MusicControllerService.parseArtworkHex("«data PNGf»") == nil, "无载荷应返回 nil")
+
+print("▶39 刘海 hover 状态机：意图延迟 / 宽限收起 / 点击钉住")
+do {
+    var t = Date(timeIntervalSince1970: 10_000)
+
+    // 1) 滑过不误开：进入 → 0.1s 内离开 → 意图取消
+    var hs = IslandHoverStateMachine()
+    var a = hs.enterHover(now: t)
+    Check.that(a == .none && hs.mode == .intent, "滑入先进入意图延迟")
+    a = hs.exitHover(now: t.addingTimeInterval(0.1))
+    Check.that(a == .none && hs.mode == .idle, "0.1s 内滑出取消意图")
+    a = hs.tick(now: t.addingTimeInterval(0.5))
+    Check.that(a == .none && !hs.expanded, "滑过不展开")
+
+    // 2) 停留展开（默认意图延迟 0.18s）
+    a = hs.enterHover(now: t)
+    a = hs.tick(now: t.addingTimeInterval(0.1))
+    Check.that(a == .none && !hs.expanded, "0.1s 未到延迟不展开")
+    a = hs.tick(now: t.addingTimeInterval(0.18))
+    Check.that(a == .expandHover && hs.expanded && !hs.pinned, "停留 0.18s hover 展开")
+
+    // 3) hover 离开 → 宽限内回来 → 取消收起
+    t = t.addingTimeInterval(1)
+    a = hs.exitHover(now: t)
+    Check.that(hs.mode == .exitingHover, "hover 展开态离开进入宽限")
+    a = hs.enterHover(now: t.addingTimeInterval(0.1))
+    Check.that(hs.mode == .hoverOpen, "宽限 0.25s 内回来取消收起")
+    a = hs.tick(now: t.addingTimeInterval(0.6))
+    Check.that(a == .none && hs.expanded, "取消后保持展开")
+
+    // 4) hover 离开 → 宽限到期 → 收起
+    t = t.addingTimeInterval(2)
+    hs.exitHover(now: t)
+    a = hs.tick(now: t.addingTimeInterval(0.24))
+    Check.that(a == .none && hs.expanded, "宽限 0.24s 仍展开")
+    a = hs.tick(now: t.addingTimeInterval(0.25))
+    Check.that(a == .collapse && !hs.expanded, "宽限 0.25s 到期收起")
+
+    // 5) hover 展开后点击 → 转钉住（用户明确要停留）
+    hs.enterHover(now: t)
+    a = hs.tick(now: t.addingTimeInterval(0.2))
+    Check.that(a == .expandHover, "重新 hover 展开")
+    a = hs.click(now: t.addingTimeInterval(0.3))
+    Check.that(a == .none && hs.pinned, "hover 态点击转钉住")
+
+    // 6) 钉住离开 → 0.5s 长宽限
+    t = t.addingTimeInterval(3)
+    hs.exitHover(now: t)
+    a = hs.tick(now: t.addingTimeInterval(0.3))
+    Check.that(a == .none && hs.expanded, "0.3s < 0.5s 仍展开")
+    a = hs.tick(now: t.addingTimeInterval(0.5))
+    Check.that(a == .collapse && !hs.expanded, "0.5s 宽限到期收起")
+
+    // 7) 收起态点击 → 钉住展开；钉住再点击 → 收起
+    a = hs.click(now: t)
+    Check.that(a == .expandPinned && hs.expanded && hs.pinned, "点击钉住展开")
+    a = hs.click(now: t.addingTimeInterval(0.2))
+    Check.that(a == .collapse && !hs.expanded, "钉住再点击收起")
+
+    // 8) 宽限内点击 → 恢复钉住
+    hs.click(now: t)                                  // 重新钉住展开
+    hs.exitHover(now: t.addingTimeInterval(0.2))      // 离开
+    a = hs.click(now: t.addingTimeInterval(0.3))      // 宽限内点击
+    Check.that(a == .none && hs.mode == .pinnedOpen, "宽限内点击恢复钉住")
+
+    // 9) forceCollapse 任何态立即收
+    a = hs.forceCollapse()
+    Check.that(a == .collapse && hs.mode == .idle, "forceCollapse 立即收起")
+
+    // 10) 意图延迟可通过设置调整
+    hs.setIntentDelay(0.3, now: t)
+    hs.enterHover(now: t)
+    a = hs.tick(now: t.addingTimeInterval(0.2))
+    Check.that(a == .none && !hs.expanded, "延迟 0.3s：0.2s 不展开")
+    a = hs.tick(now: t.addingTimeInterval(0.3))
+    Check.that(a == .expandHover, "延迟 0.3s：到点展开")
+
+    // 11) 意图计时中改设置：保留已积累的意图时间
+    hs = IslandHoverStateMachine()
+    hs.enterHover(now: t)                              // deadline = t+0.18
+    hs.tick(now: t.addingTimeInterval(0.1))
+    hs.setIntentDelay(0.5, now: t.addingTimeInterval(0.15))  // 剩 0.03s 不重置
+    a = hs.tick(now: t.addingTimeInterval(0.18))
+    Check.that(a == .expandHover, "改延迟保留已积累的意图时间")
+
+    // 12) 宽限内重复 exit 事件刷新计时（窗口 resize / 跟踪抖动）
+    hs.exitHover(now: t.addingTimeInterval(0.4))       // deadline = t+0.65
+    hs.exitHover(now: t.addingTimeInterval(0.5))       // 刷新 → t+0.75
+    a = hs.tick(now: t.addingTimeInterval(0.7))
+    Check.that(a == .none && hs.expanded, "刷新后旧到期点(t+0.65)不触发")
+    a = hs.tick(now: t.addingTimeInterval(0.75))
+    Check.that(a == .collapse, "新到期点(t+0.75)正常收起")
 }
 
 cleanFeaturePrefs()

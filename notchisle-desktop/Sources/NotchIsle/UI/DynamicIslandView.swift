@@ -100,8 +100,10 @@ struct DynamicIslandFace: View {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(.ultraThinMaterial)
                 }
+                // Sapphire 的玻璃卡：材质打底 + 深色罩（不完全压死，
+                // 留一点材质的透光层次），细白描边只出现在展开态。
                 RoundedRectangle(cornerRadius: service.expanded ? 20 : 0, style: .continuous)
-                    .fill(Color.black.opacity(service.expanded ? 0.45 : 0.92))
+                    .fill(Color.black.opacity(service.expanded ? 0.82 : 0.95))
             }
             .overlay(
                 RoundedRectangle(cornerRadius: service.expanded ? 20 : 0, style: .continuous)
@@ -113,30 +115,104 @@ struct DynamicIslandFace: View {
                     radius: 6, y: 2)
 
             if service.expanded {
-                expandedContent
+                // 图标排与展开内容包在同一棵树里 —— 独立 overlay 的
+                // 条件内容会在展开动画期间二次换树，同样触发 AppKit
+                // 约束循环崩溃；单次树替换 + 内部静态子树是安全形态。
+                // 设置入口 = 图标排左翼第一个齿轮（Sapphire 同款位置）。
+                ZStack(alignment: .top) {
+                    expandedContent
+                    islandBarStrip
+                }
             } else {
                 idleWing
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { service.toggleExpanded() }
+        .onTapGesture { service.islandClicked() }
+        // Hover 交互：滑入开始意图计时（设置里可调），滑出进入宽限；
+        // 状态机在 service 里，视图只转发事件。
+        .onHover { hovering in service.hoverChanged(hovering) }
         .contextMenu {
-            Button(L("island.openPanel", "Open NotchIsle Panel")) {
+            Button(L("island.openPanel", "打开灵屿面板")) {
                 NotificationCenter.default.post(name: .lanternTogglePanel, object: nil)
             }
+            Button(L("island.settings", "设置…")) {
+                NotificationCenter.default.post(name: .notchisleOpenSettings, object: nil)
+            }
         }
+        // 齿轮/图标排/展开内容已全部并入上方 ZStack 同树渲染。
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: service.expanded)
     }
 
     // MARK: - Idle: clock wings (time on the left, date + weather on the right)
 
+    private var islandBarStrip: some View {
+        HStack(spacing: 0) {
+            islandBarIcon("gearshape") {
+                NotificationCenter.default.post(name: .notchisleOpenSettings, object: nil)
+            }
+            islandBarIcon("tray.full") {
+                NotificationCenter.default.post(name: .lanternTogglePanel, object: nil)
+            }
+            islandBarIcon("note.text") {
+                NotificationCenter.default.post(name: .lanternTogglePanel, object: nil)
+            }
+            islandBarIcon("clipboard") {
+                NotificationCenter.default.post(name: .lanternTogglePanel, object: nil)
+            }
+            islandBarIcon("scope") {
+                FocusService.shared.setRunning(FocusService.shared.endAt == nil)
+            }
+            Spacer(minLength: 0)
+            Color.clear.frame(width: DynamicIslandService.compactSize.width - 28)
+            Spacer(minLength: 0)
+            // 右翼状态列：音量 / 电量胶囊 / 天气（纯状态展示）。
+            islandBarSymbol(service.volumeMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                            tint: service.volumeMuted ? .orange : .white.opacity(0.6))
+            IslandBatteryView(level: Int(service.batteryPercent),
+                              charging: service.batteryCharging)
+                .equatable()
+                .padding(.horizontal, 5)
+            if let code = service.weatherCode {
+                islandBarSymbol(IslandWeatherService.symbol(for: code),
+                                tint: .cyan.opacity(0.8))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: DynamicIslandService.notchHeight - 4, alignment: .center)
+        .allowsHitTesting(true)
+    }
+
+    /// 刘海栏图标排：可点功能图标（24×24 命中区，10pt 图标）。
+    private func islandBarIcon(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(.white.opacity(0.6))
+                .frame(width: 24, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 刘海栏图标排：纯状态符号。
+    private func islandBarSymbol(_ symbol: String, tint: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 9.5, weight: .medium))
+            .foregroundColor(tint)
+            .frame(width: 18, height: 20)
+    }
+
     /// The idle slab flanks the hardware notch with one wing each side:
-    /// time lives alone on the left, date + weather on the right — visually
+    /// time lives alone on the left, metrics on the right — visually
     /// balanced around the notch instead of crowding one corner.
+    ///
+    /// Sapphire 翼条视觉纪律：**正常态一律单色白（不同透明度分层）**，
+    /// 颜色只在语义异常时出现（CPU 过载橙/红、低电红、充电绿）。
     private var idleWing: some View {
         HStack(spacing: 0) {
-            // 左翼：时间 + CPU/内存（Sapphire 刘海栏左组）
-            HStack(spacing: 9) {
+            // 左翼：时间 + CPU/内存
+            HStack(spacing: 11) {
                 if showTime {
                     Text(Self.timeFormatter.string(from: service.now))
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
@@ -146,47 +222,48 @@ struct DynamicIslandFace: View {
                 if enabledSlots.contains(.memory) { barChip(.memory) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 14)
+            .padding(.leading, 16)
             .contentShape(Rectangle())
-            .onTapGesture { service.toggleExpanded() }
+            .onTapGesture { service.islandClicked() }
 
             // The real notch occupies the middle of the slab.
             Color.clear.frame(width: 184)
 
-            // 右翼：电量 / 网速 / 天气 / 日期（Sapphire 刘海栏右组）
-            HStack(spacing: 9) {
+            // 右翼：电量 / 网速 / 天气 / 日期
+            HStack(spacing: 11) {
                 if enabledSlots.contains(.battery) { barChip(.battery) }
                 if enabledSlots.contains(.network) { barChip(.network) }
                 if showDate {
                     Text(Self.dateFormatter.string(from: service.now))
-                        .font(.system(size: 10))
+                        .font(.system(size: 10.5))
                         .foregroundColor(.white.opacity(0.55))
                         .lineLimit(1)
                 }
                 if showWeather, let temp = service.weatherTempC {
-                    HStack(spacing: 2) {
+                    HStack(spacing: 3) {
                         if let code = service.weatherCode {
                             Image(systemName: IslandWeatherService.symbol(for: code))
-                                .font(.system(size: 9))
-                                .foregroundColor(.cyan)
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundColor(.white.opacity(0.8))
                         }
                         Text("\(Int(temp))°")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.white.opacity(0.85))
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(.white.opacity(0.92))
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.trailing, 14)
+            .padding(.trailing, 16)
             .contentShape(Rectangle())
-            .onTapGesture { service.toggleExpanded() }
+            .onTapGesture { service.islandClicked() }
         }
         .animation(.snappy(duration: 0.3), value: service.weatherTempC)
     }
 
-    /// 刘海栏里的小指标：图标 + 数值，10pt，紧贴时间/日期。
+    /// 刘海栏里的小指标：图标 + 数值，图标 9.5pt 白系、数值 11pt。
     private func barChip(_ slot: IslandSlot) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             chipIcon(slot)
             chipValue(slot)
         }
@@ -196,19 +273,24 @@ struct DynamicIslandFace: View {
 
     // MARK: - Expanded: 横向舞台（音乐 / 天气 / 日历 / 专注）
 
-    /// Sapphire 展开态是横向舞台：四块小组件并排铺满，而不是竖排 hero。
+    /// Sapphire 展开态是横向舞台：四块小组件并排**铺满卡宽**（实测
+    /// x≈273–1316），不是排完留尾白。块宽按 Sapphire 栅格比例
+    /// 音乐 287 / 天气 175 / 日历 229 / 专注 285 弹性分配。
+    /// 宽度用已知常量直接算，不用 GeometryReader —— 展开动画期间
+    /// GeometryReader 的逐帧尺寸回报会触发 AppKit "more Update
+    /// Constraints passes than views" 约束循环（实测崩溃）。
     private var stageStrip: some View {
-        // 块宽按 Sapphire 实测栅格固定：音乐 287 / 天气 175 / 日历 229 /
-        // 专注 225，块间 1pt 分隔线 + 14pt 留白，整体左缩进 128。
-        HStack(alignment: .top, spacing: 0) {
-            stageMusic.frame(width: 287, alignment: .leading)
+        // 可用宽 = 卡宽 1230 - 左缩进 128 - 右边距 4 - 3 条分隔线占位
+        let available = DynamicIslandService.expandedWidth - 128 - 4 - 63
+        let total: CGFloat = 287 + 175 + 229 + 285
+        return HStack(alignment: .top, spacing: 0) {
+            stageMusic.frame(width: available * 287 / total, alignment: .leading)
             stageDivider
-            stageWeather.frame(width: 175, alignment: .leading)
+            stageWeather.frame(width: available * 175 / total, alignment: .leading)
             stageDivider
-            stageCalendar.frame(width: 229, alignment: .leading)
+            stageCalendar.frame(width: available * 229 / total, alignment: .leading)
             stageDivider
-            stageFocus.frame(width: 225, alignment: .leading)
-            Spacer(minLength: 0)
+            stageFocus.frame(width: available * 285 / total, alignment: .leading)
         }
         .frame(height: DynamicIslandService.stageHeight - 8, alignment: .top)
         .padding(.leading, 128)
@@ -223,22 +305,51 @@ struct DynamicIslandFace: View {
             .padding(.horizontal, 10)
     }
 
+    /// 舞台块统一头部：小图标 + 小标题（Sapphire 卡片的组织感来源）。
+    private func stageHeader(_ symbol: String, _ title: String, trailing: String? = nil) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 8.5, weight: .medium))
+                .foregroundColor(.white.opacity(0.5))
+            Text(title)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundColor(.white.opacity(0.55))
+            if let trailing {
+                Spacer(minLength: 0)
+                Text(trailing)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundColor(.white.opacity(0.45))
+            }
+        }
+    }
+
     // MARK: 音乐
 
     @ViewBuilder
     private var stageMusic: some View {
         VStack(alignment: .leading, spacing: 8) {
+            stageHeader("music.note", L("island.stage.music", "音乐"))
+
             HStack(spacing: 9) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.62, blue: 1.0),
-                                                      Color(red: 0.75, green: 0.48, blue: 1.0)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Image(systemName: "music.note")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
+                // 专辑封面：Music.app AppleScript 导出；拿不到则退回渐变占位。
+                if let data = music.artworkData, let art = NSImage(data: data) {
+                    Image(nsImage: art)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.62, blue: 1.0),
+                                                          Color(red: 0.75, green: 0.48, blue: 1.0)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                        Image(systemName: "music.note")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
+                    .frame(width: 34, height: 34)
                 }
-                .frame(width: 38, height: 38)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(music.trackTitle ?? L("island.stage.noMusic", "未在播放"))
@@ -278,6 +389,9 @@ struct DynamicIslandFace: View {
     @ViewBuilder
     private var stageWeather: some View {
         VStack(alignment: .leading, spacing: 6) {
+            stageHeader("cloud.sun.fill", L("island.stage.weather", "天气"),
+                        trailing: service.weatherCityName)
+
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let temp = service.weatherTempC {
                     Text("\(Int(temp.rounded()))°")
@@ -304,8 +418,41 @@ struct DynamicIslandFace: View {
                     .font(.system(size: 10))
                     .foregroundColor(.white.opacity(0.4))
             }
+            // Sapphire 天气块的第二组数据：风速 / 湿度 / 体感。
+            if service.weatherTempC != nil {
+                HStack(spacing: 8) {
+                    weatherMeta("wind", windText)
+                    weatherMeta("drop.fill", humidityText)
+                    weatherMeta("thermometer.medium", apparentText)
+                }
+            }
             Spacer(minLength: 0)
         }
+    }
+
+    private func weatherMeta(_ symbol: String, _ text: String?) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 7.5, weight: .medium))
+                .foregroundColor(.white.opacity(0.4))
+            Text(text ?? "--")
+                .font(.system(size: 9.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundColor(.white.opacity(0.6))
+        }
+    }
+
+    private var windText: String? {
+        guard let wind = service.weatherWindKmh else { return nil }
+        return "\(Int(wind.rounded())) km/h"
+    }
+    private var humidityText: String? {
+        guard let humidity = service.weatherHumidity else { return nil }
+        return "\(Int(humidity.rounded()))%"
+    }
+    private var apparentText: String? {
+        guard let apparent = service.weatherApparentC else { return nil }
+        return "\(L("island.stage.feelsLike", "体感")) \(Int(apparent.rounded()))°"
     }
 
     // MARK: 日历
@@ -313,9 +460,8 @@ struct DynamicIslandFace: View {
     @ViewBuilder
     private var stageCalendar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(Self.monthFormatter.string(from: service.now))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white.opacity(0.85))
+            stageHeader("calendar", L("island.stage.calendar", "日历"),
+                        trailing: Self.monthFormatter.string(from: service.now))
 
             HStack(spacing: 0) {
                 ForEach(Array(Self.weekdaySymbols.enumerated()), id: \.offset) { index, day in
@@ -357,6 +503,9 @@ struct DynamicIslandFace: View {
     @ViewBuilder
     private var stageFocus: some View {
         VStack(alignment: .leading, spacing: 0) {
+            stageHeader("scope", L("island.stage.focus", "专注"))
+                .padding(.bottom, 6)
+
             if focus.endAt != nil {
                 focusRing(
                     progress: Double(focus.remainingSeconds) / Double(FocusService.sessionSeconds),
@@ -364,7 +513,7 @@ struct DynamicIslandFace: View {
                     title: L("island.stage.focusing", "专注进行中"),
                     subtitle: L("island.stage.focusLeft", "25 分钟一轮 · 剩 \(max(1, focus.remainingSeconds / 60)) 分"),
                     tint: .purple
-                )
+                ) { focus.setRunning(false) }
             } else if timer.endAt != nil {
                 focusRing(
                     progress: timer.totalSeconds > 0
@@ -382,20 +531,20 @@ struct DynamicIslandFace: View {
                     title: L("island.stage.idle", "未在专注"),
                     subtitle: L("island.stage.idleHint", "点一下开始 25 分钟专注"),
                     tint: .white.opacity(0.28)
-                )
-                .contentShape(Rectangle())
-                .onTapGesture { focus.setRunning(true) }
+                ) { focus.setRunning(true) }
             }
             Spacer(minLength: 0)
         }
     }
 
-    /// 专注/计时进度环：46pt 圆环 + 中心倒计时，右侧标题与说明。
+    /// Sapphire 专注块是一个整卡按钮（实测 285×90）：46pt 进度环 + 文案
+    /// 外包一张圆角卡，整卡可点（开始/停止专注）。
     private func focusRing(progress: Double,
                            time: String,
                            title: String,
                            subtitle: String,
-                           tint: Color) -> some View {
+                           tint: Color,
+                           action: (() -> Void)? = nil) -> some View {
         HStack(alignment: .center, spacing: 10) {
             ZStack {
                 Circle()
@@ -423,6 +572,15 @@ struct DynamicIslandFace: View {
             }
             Spacer(minLength: 0)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(Color.white.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .stroke(Color.white.opacity(0.06), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture { action?() }
     }
 
     private static func countdown(seconds: Int) -> String {
@@ -637,53 +795,40 @@ struct DynamicIslandFace: View {
         )
     }
 
+    /// 翼条/胶囊图标统一入口：单色白系（Sapphire 视觉纪律——正常态
+    /// 一律白、异常才给语义色），9.5pt medium。
+    private func wingIcon(_ name: String, tint: Color = .white.opacity(0.75)) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 9.5, weight: .medium))
+            .foregroundColor(tint)
+    }
+
     @ViewBuilder
     private func chipIcon(_ slot: IslandSlot) -> some View {
         switch slot {
         case .nextEvent:
-            Image(systemName: "calendar")
-                .font(.system(size: 10))
-                .foregroundColor(.blue)
+            wingIcon("calendar")
         case .timer:
-            Image(systemName: "timer")
-                .font(.system(size: 10))
-                .foregroundColor(.orange)
+            wingIcon("timer")
         case .focus:
-            Image(systemName: "scope")
-                .font(.system(size: 10))
-                .foregroundColor(.purple)
+            wingIcon("scope")
         case .gemini:
-            Image(systemName: gemini.voiceMode ? "waveform" : "sparkles")
-                .font(.system(size: 10))
-                .foregroundColor(.cyan)
+            wingIcon(gemini.voiceMode ? "waveform" : "sparkles")
         case .sports:
-            Image(systemName: "sportscourt.fill")
-                .font(.system(size: 10))
-                .foregroundColor(.green)
+            wingIcon("sportscourt.fill")
         case .finance:
-            Image(systemName: "chart.line.uptrend.xyaxis")
-                .font(.system(size: 10))
-                .foregroundColor(.yellow)
+            wingIcon("chart.line.uptrend.xyaxis")
         case .volume:
-            Image(systemName: volumeIcon)
-                .font(.system(size: 10))
-                .foregroundColor(service.volumeMuted ? .orange : .white.opacity(0.85))
+            wingIcon(volumeIcon, tint: service.volumeMuted ? .orange : .white.opacity(0.75))
         case .cpu:
-            Image(systemName: "cpu.fill")
-                .font(.system(size: 10))
-                .foregroundColor(cpuColor)
+            wingIcon("cpu.fill", tint: cpuColor)
         case .memory:
-            Image(systemName: "memorychip.fill")
-                .font(.system(size: 10))
-                .foregroundColor(.purple)
+            wingIcon("memorychip.fill")
         case .battery:
-            Image(systemName: "bolt.fill")
-                .font(.system(size: 10))
-                .foregroundColor(.green)
+            // 电池胶囊自带图形+数值，不在 icon 槽里重复渲染。
+            EmptyView()
         case .network:
-            Image(systemName: "arrow.down")
-                .font(.system(size: 10))
-                .foregroundColor(.teal)
+            wingIcon("arrow.down", tint: .white.opacity(0.6))
         }
     }
 
@@ -720,9 +865,16 @@ struct DynamicIslandFace: View {
             Text("\(Int(service.memoryPercent))%")
                 .chipText()
         case .battery:
-            Text("\(Int(service.batteryPercent))%")
-                .chipText()
+            // 自绘电池胶囊：值相等时跳过重建（翼条每秒刷新链上的
+            // 布局循环崩溃源，见 IslandBatteryView 注释）。
+            IslandBatteryView(level: Int(service.batteryPercent),
+                              charging: service.batteryCharging)
+                .equatable()
         case .network:
+            // 只显示下行。翼条每秒刷新，任何会让 chip 的 ideal 宽大幅
+            // 高频变化的写法（上下行分段/条件拼接）都会触发 AppKit
+            // "more Update Constraints passes than views" 约束循环崩溃
+            // —— 二分实测：单 Text 恒定形态稳定，其余全部必崩。
             Text(String(format: "%.0fKB/s", service.networkDownKBps))
                 .chipText()
         }
@@ -731,9 +883,10 @@ struct DynamicIslandFace: View {
     // MARK: - Helpers
 
     private var cpuColor: Color {
+        // 正常态白（融入翼条），过载才亮语义色。
         switch service.cpuPercent {
-        case ..<50: return .green
-        case ..<80: return .orange
+        case ..<80: return .white.opacity(0.75)
+        case ..<90: return .orange
         default: return .red
         }
     }
@@ -800,9 +953,90 @@ struct FinanceSparklineView: View {
 }
 
 extension Text {
-    /// Shared chip typography: compact, monospaced digits for live values.
+    /// Shared chip typography: SF Pro（default design）+ 等宽数字，
+    /// 数值白 0.92 —— 不再用 monospaced design（与翼条时间字体打架）。
     func chipText() -> Text {
-        self.font(.system(size: 11, weight: .medium, design: .monospaced))
-            .foregroundColor(.white)
+        self.font(.system(size: 11, weight: .medium))
+            .monospacedDigit()
+            .foregroundColor(.white.opacity(0.92))
+    }
+}
+
+/// Sapphire 风电池胶囊：自绘外框 + 电量填充 + 顶部凸起，充电亮绿、
+/// 低电转红。百分比数字挂在胶囊右侧，替代原来「闪电 emoji + %」的拼凑感。
+/// 刘海翼条的自绘电池胶囊。
+/// Equatable + .equatable() 调用是硬性要求：翼条 body 每秒随
+/// batteryPercent 重算，若不加值相等短路，胶囊的多层 ZStack 会每次
+/// 重进 hosting 布局，触发 AppKit "more Update Constraints passes
+/// than views" 约束循环崩溃（实测）；equatable 挡掉 99% 的无谓重建。
+/// 布局纪律：子视图不溢出父 bounds（正极凸起用 HStack 并排，不用
+/// offset 挤出外框）。
+struct IslandBatteryView: View, Equatable {
+    let level: Int       // 0-100（-1 视为未知，渲染空壳）
+    let charging: Bool
+
+    static func == (lhs: IslandBatteryView, rhs: IslandBatteryView) -> Bool {
+        lhs.level == rhs.level && lhs.charging == rhs.charging
+    }
+
+    private var ratio: Double {
+        guard level > 0 else { return 0 }
+        return min(1, Double(level) / 100)
+    }
+
+    private var fillColor: Color {
+        if charging { return .green }
+        switch level {
+        case ..<20: return .red
+        case ..<40: return .orange
+        default: return .white.opacity(0.85)
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            capsule
+            Text("\(max(0, level))%")
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .foregroundColor(.white.opacity(0.92))
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private var capsule: some View {
+        HStack(spacing: 0.8) {
+            // 外框 + 填充 + 充电闪电，全部收在一个不溢出的圆角胶囊里
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .fill(Color.black.opacity(0.55))
+                    .frame(width: 23, height: 11.5)
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .stroke(Color.white.opacity(0.5), lineWidth: 1)
+                    .frame(width: 23, height: 11.5)
+
+                if level >= 0 {
+                    // 电量填充（留 1.5pt 内边距）
+                    RoundedRectangle(cornerRadius: 2.2, style: .continuous)
+                        .fill(fillColor)
+                        .frame(width: max(2.5, 20 * ratio), height: 7.5)
+                        .padding(.leading, 1.5)
+
+                    if charging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 6.5, weight: .bold))
+                            // 填充够宽时黑闪电压在绿条上；窄条时改白，落在黑底仍可见。
+                            .foregroundColor(level >= 20 ? .black : .white)
+                            .frame(width: 23, height: 11.5)
+                    }
+                }
+            }
+            // 右侧正极凸起：并排布局，不 offset 溢出父 bounds
+            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                .fill(Color.white.opacity(0.5))
+                .frame(width: 1.8, height: 4.5)
+        }
+        .frame(width: 26.5, height: 12)
     }
 }

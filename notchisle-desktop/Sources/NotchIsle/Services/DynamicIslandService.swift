@@ -32,7 +32,7 @@ public final class DynamicIslandService: BaseFeatureService {
     /// slab is wide enough for the hardware notch (184pt) plus a right wing
     /// (~150pt) that hosts the row, centred like the notch itself. Constant
     /// width keeps the idle look stable whether or not weather is available.
-    private static var compactSize: CGSize {
+    static var compactSize: CGSize {
         CGSize(width: 520, height: notchHeight)
     }
     private static let topInset: CGFloat = 0   // flush with the top edge
@@ -77,7 +77,9 @@ public final class DynamicIslandService: BaseFeatureService {
     @Published public private(set) var memoryPercent: Double = 0
     /// -1 means no battery (desktops); the face hides the gauge then.
     @Published public private(set) var batteryPercent: Double = -1
+    @Published public private(set) var batteryCharging = false
     @Published public private(set) var networkDownKBps: Double = 0
+    @Published public private(set) var networkUpKBps: Double = 0
     /// -1 means the output device exposes no master volume; face hides it.
     @Published public private(set) var volumePercent: Double = -1
     @Published public private(set) var volumeMuted: Bool = false
@@ -85,6 +87,11 @@ public final class DynamicIslandService: BaseFeatureService {
     /// the face hides the slot then.
     @Published public private(set) var weatherTempC: Double?
     @Published public private(set) var weatherCode: Int?
+    // Sapphire 天气块完整数据：风速 / 湿度 / 体感 / 城市名。
+    @Published public private(set) var weatherWindKmh: Double?
+    @Published public private(set) var weatherHumidity: Double?
+    @Published public private(set) var weatherApparentC: Double?
+    @Published public private(set) var weatherCityName: String?
 
     /// Next-event slot presence — mirrors CalendarService so the expanded
     /// panel reserves width for the cell only when a reading actually exists.
@@ -93,6 +100,29 @@ public final class DynamicIslandService: BaseFeatureService {
     @Published public private(set) var now: Date = Date()
 
     @Published public private(set) var expanded: Bool = false
+    /// True while the panel was opened (or is held open) by an explicit click.
+    /// The face uses it to keep "click again to close" affordances honest.
+    @Published public private(set) var pinnedOpen: Bool = false
+
+    // MARK: - Hover interaction
+
+    /// Pure decision core — see IslandHoverStateMachine. All calls happen on
+    /// the main thread (onHover callbacks, click gestures, heartbeat timer).
+    private var hoverState = IslandHoverStateMachine()
+    /// 10 Hz heartbeat driving the state machine's intent/grace deadlines.
+    private var hoverHeartbeat: Timer?
+    /// Pending open/close half-step (see the two-phase comment in performOpen).
+    private var pendingTransition: DispatchWorkItem?
+    /// Hover expansion respects the user toggle; intent delay comes from
+    /// settings (0.18s default — a sweep across the slab must not pop it).
+    private var hoverExpandEnabled: Bool {
+        Self.slotEnabled(.islandHoverExpandEnabled, defaultIfUnset: true)
+    }
+
+    private func syncHoverSettings() {
+        let delay = UserDefaults.standard.double(forKey: DefaultsKey.islandHoverExpandDelay.rawValue)
+        hoverState.setIntentDelay(delay > 0 ? delay : 0.18, now: Date())
+    }
 
     // MARK: - Window plumbing
 
@@ -119,6 +149,10 @@ public final class DynamicIslandService: BaseFeatureService {
     override public func stop() throws {
         timer?.invalidate()
         timer = nil
+        hoverHeartbeat?.invalidate()
+        hoverHeartbeat = nil
+        pendingTransition?.cancel()
+        pendingTransition = nil
         weather.setRunning(false)
         CalendarService.shared.setRunning(false)
         panel?.orderOut(nil)
@@ -126,34 +160,124 @@ public final class DynamicIslandService: BaseFeatureService {
 
     deinit {
         timer?.invalidate()
+        hoverHeartbeat?.invalidate()
+        pendingTransition?.cancel()
     }
 
     // MARK: - Public API (wired from the island face)
 
+    /// Slab/panel click — routed through the hover state machine so a click
+    /// during hover promotes the panel to pinned instead of fighting it.
+    public func islandClicked() {
+        runHoverAction(hoverState.click(now: Date()))
+    }
+
+    /// SwiftUI .onHover callback from the face.
+    public func hoverChanged(_ hovering: Bool) {
+        if hovering {
+            guard hoverExpandEnabled else { return }
+            syncHoverSettings()
+            runHoverAction(hoverState.enterHover(now: Date()))
+        } else {
+            runHoverAction(hoverState.exitHover(now: Date()))
+        }
+        ensureHeartbeat()
+    }
+
+    /// Immediate close (manual hide / feature stopping) — bypasses grace.
+    public func forceCollapsePanel() {
+        runHoverAction(hoverState.forceCollapse())
+        ensureHeartbeat()
+    }
+
+    /// Compatibility shim: AppDelegate's headless verification expands via
+    /// click. A second call collapses (state machine: click on pinned closes).
     public func toggleExpanded() {
-        // AppKit 不允许“内容换树”和“窗口改尺寸”发生在同一个 layout pass：
-        // NSHostingView 会在 windowDidLayout 里反过来 setFrame，与手动
-        // setFrame 互相触发，最后以 “more Update Constraints passes than
-        // views” 抛异常退出。因此分两步：先改窗口尺寸（内容还是旧的、
-        // 便宜的树），下一拍再换内容；收起时顺序相反。
-        DispatchQueue.main.async { [weak self] in
+        if expanded && pinnedOpen {
+            forceCollapsePanel()
+        } else if !expanded {
+            islandClicked()
+        }
+    }
+
+    /// Execute what the state machine decided. Open/close use the two-phase
+    /// window dance (see performOpen/performClose) — content tree changes and
+    /// window resizes must never land in the same layout pass.
+    private func runHoverAction(_ action: IslandHoverStateMachine.Action) {
+        switch action {
+        case .none:
+            break
+        case .expandHover:
+            performOpen(pinned: false)
+        case .expandPinned:
+            // A click is a real user gesture — safe to trigger the weather
+            // permission prompt here; hover expansion must never prompt.
+            IslandWeatherService.shared?.requestAuthorizationOnUserGesture()
+            performOpen(pinned: true)
+        case .collapse:
+            performClose()
+        }
+        mirrorHoverState()
+    }
+
+    /// Republish state-machine facts the face observes.
+    private func mirrorHoverState() {
+        pinnedOpen = hoverState.pinned
+        ensureHeartbeat()
+    }
+
+    /// 10 Hz heartbeat while a deadline is pending; stops fully idle so the
+    /// timer never wakes the machine for nothing.
+    private func ensureHeartbeat() {
+        let needed = hoverState.expanded || hoverState.deadline != nil
+        if needed && hoverHeartbeat == nil {
+            hoverHeartbeat = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                self.runHoverAction(self.hoverState.tick(now: Date()))
+            }
+        } else if !needed, let t = hoverHeartbeat {
+            t.invalidate()
+            hoverHeartbeat = nil
+        }
+    }
+
+    /// Open the panel. AppKit 不允许"内容换树"和"窗口改尺寸"发生在同一个
+    /// layout pass：NSHostingView 会在 windowDidLayout 里反过来 setFrame，
+    /// 与手动 setFrame 互相触发，最后以 "more Update Constraints passes than
+    /// views" 抛异常退出。因此分两步：先改窗口尺寸（内容还是旧的、便宜的
+    /// 树），下一拍再换内容；收起时顺序相反。
+    private func performOpen(pinned: Bool) {
+        pendingTransition?.cancel()
+        guard !expanded else { return }
+        let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if self.expanded {
-                withAnimation(.snappy(duration: 0.22)) { self.expanded = false }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-                    self?.applyPanelFrame(expanded: false)
-                }
-            } else {
-                IslandWeatherService.shared?.requestAuthorizationOnUserGesture()
-                self.applyPanelFrame(expanded: true)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-                    guard let self else { return }
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                        self.expanded = true
-                    }
+            self.applyPanelFrame(expanded: true)
+            self.pendingTransition = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    self.expanded = true
                 }
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: self.pendingTransition!)
         }
+        pendingTransition = work
+        DispatchQueue.main.async(execute: work)
+    }
+
+    /// Close the panel — mirror image of performOpen.
+    private func performClose() {
+        pendingTransition?.cancel()
+        guard expanded else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            withAnimation(.snappy(duration: 0.22)) { self.expanded = false }
+            self.pendingTransition = DispatchWorkItem { [weak self] in
+                self?.applyPanelFrame(expanded: false)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: self.pendingTransition!)
+        }
+        pendingTransition = work
+        DispatchQueue.main.async(execute: work)
     }
 
     /// Grow/shrink the panel around its centre-x with the top edge pinned,
@@ -226,9 +350,11 @@ public final class DynamicIslandService: BaseFeatureService {
         cpuPercent = s.cpuUsage
         memoryPercent = s.memoryPressure
         networkDownKBps = s.networkDownKBps
+        networkUpKBps = s.networkUpKBps
         if s.batteryPercent >= 0 {
             batteryPercent = s.batteryPercent
         }
+        batteryCharging = s.batteryCharging
         volumePercent = s.volumePercent
         volumeMuted = s.volumeMuted
         // Weather slot: start/stop the poller to match the toggle, then
@@ -237,6 +363,10 @@ public final class DynamicIslandService: BaseFeatureService {
         weather.setRunning(wantWeather)
         weatherTempC = wantWeather ? weather.temperatureC : nil
         weatherCode = wantWeather ? weather.weatherCode : nil
+        weatherWindKmh = wantWeather ? weather.windKmh : nil
+        weatherHumidity = wantWeather ? weather.humidity : nil
+        weatherApparentC = wantWeather ? weather.apparentC : nil
+        weatherCityName = wantWeather ? weather.cityName : nil
         // Music slot: same slot-driven pattern — poll AppleScript only
         // while the slot is on; the controller lives in FeatureRuntime
         // (created by AppDelegate) so panel actions share one instance.

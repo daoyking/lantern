@@ -18,6 +18,8 @@ xcrun swiftc -target arm64-apple-macosx14.0 -sdk "$SDK" \
     -o "$OUT" \
     Sources/NotchIsle/Core/AppFeature.swift \
     Sources/NotchIsle/Core/DefaultsKey.swift \
+    Sources/NotchIsle/Core/IslandHoverStateMachine.swift \
+    Sources/NotchIsle/Core/Notifications.swift \
     Sources/NotchIsle/Core/FeatureCatalog.swift \
     Sources/NotchIsle/Core/Permissions.swift \
     Sources/NotchIsle/Core/UpdateChecker.swift \
@@ -32,6 +34,8 @@ xcrun swiftc -target arm64-apple-macosx14.0 -sdk "$SDK" \
     Sources/NotchIsle/Services/ScrollInversionService.swift \
     Sources/NotchIsle/Services/DynamicIslandService.swift \
     Sources/NotchIsle/Services/IslandWeatherService.swift \
+    Sources/NotchIsle/Services/SportsLiveService.swift \
+    Sources/NotchIsle/Services/FinanceWidgetService.swift \
     Sources/NotchIsle/Services/MusicControllerService.swift \
     Sources/NotchIsle/Services/CalendarService.swift \
     Sources/NotchIsle/Services/EyeBreakService.swift \

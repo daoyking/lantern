@@ -151,6 +151,8 @@ struct SettingsWindowView: View {
     @AppStorage(DefaultsKey.showAnimations.rawValue) private var showAnimations = true
     @AppStorage("notchisle.appLanguage") private var language: AppLanguage = .simplifiedChinese
     @AppStorage(DefaultsKey.islandAnimationEnabled.rawValue) private var islandAnimation = true
+    @AppStorage(DefaultsKey.islandHoverExpandEnabled.rawValue) private var islandHoverExpand = true
+    @AppStorage(DefaultsKey.islandHoverExpandDelay.rawValue) private var islandHoverDelay: Double = 0.18
     @AppStorage(DefaultsKey.clipboardMaxItems.rawValue) private var clipboardMaxItems = 30
     @AppStorage(DefaultsKey.clipboardSyncEnabled.rawValue) private var clipboardSync = false
     @AppStorage(DefaultsKey.monitorRefreshInterval.rawValue) private var monitorInterval = 2
@@ -372,6 +374,13 @@ struct SettingsWindowView: View {
                                    format: { "\(Int($0 * 100))%" })
                     ShellToggleRow(title: "显示动画", desc: "展开、收起与小组件切换时使用过渡动画。",
                                    isOn: $showAnimations)
+                    ShellToggleRow(title: "悬停展开", desc: "鼠标停留刘海后自动展开面板；快速滑过不会误触。",
+                                   isOn: $islandHoverExpand)
+                    if islandHoverExpand {
+                        ShellSliderRow(title: "悬停延迟", desc: "停留多久后展开，越短越灵敏。",
+                                       value: $islandHoverDelay, range: 0.1...0.6, step: 0.05,
+                                       format: { String(format: "%.2f 秒", $0) })
+                    }
                     ShellToggleRow(title: "岛屿动画", desc: "实时活动进出时播放灵动岛式动画。",
                                    isOn: $islandAnimation, showDivider: false)
                 }

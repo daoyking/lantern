@@ -75,6 +75,8 @@ build() {
         Sources/NotchIsle/NotchIsleApp.swift
         Sources/NotchIsle/Core/AppFeature.swift
         Sources/NotchIsle/Core/DefaultsKey.swift
+    Sources/NotchIsle/Core/IslandHoverStateMachine.swift
+    Sources/NotchIsle/Core/Notifications.swift
         Sources/NotchIsle/Core/FeatureCatalog.swift
         Sources/NotchIsle/Core/FeatureRuntime.swift
         Sources/NotchIsle/Core/FeatureService.swift

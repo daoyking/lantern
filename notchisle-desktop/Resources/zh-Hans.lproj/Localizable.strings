@@ -236,6 +236,16 @@
 "island.weather" = "天气";
 "feature.dynamicIslandShowWeather.name" = "灵动岛：天气";
 "feature.dynamicIslandShowWeather.desc" = "在悬浮岛显示当地天气（自动定位）";
+"feature.dynamicIslandShowSports.name" = "灵动岛：体育比分";
+"feature.dynamicIslandShowSports.desc" = "在悬浮岛显示进行中比赛的实时比分";
+"feature.dynamicIslandShowFinance.name" = "灵动岛：财经行情";
+"feature.dynamicIslandShowFinance.desc" = "在悬浮岛显示自选标的报价";
+"feature.circleSearch.name" = "圈选搜索";
+"feature.circleSearch.desc" = "按快捷键后在屏幕上拖一个圈，AI 解答圈内内容";
+"feature.sportsLive.name" = "体育比分";
+"feature.sportsLive.desc" = "悬浮岛显示实时比分与今日赛程（30 秒刷新）";
+"feature.financeWidget.name" = "财经行情";
+"feature.financeWidget.desc" = "悬浮岛显示自选标的报价与涨跌（30 秒刷新）";
 "wmo.clear" = "晴";
 "wmo.partly" = "多云";
 "wmo.overcast" = "阴";
@@ -388,3 +398,11 @@
 "agent.emptyHint" = "试试：「设一个 5 分钟计时器」「打开 Safari」「现在电量多少」「刚才复制了什么」";
 "agent.placeholder" = "问岛灵任何事…";
 "agent.send" = "发送";
+
+/* 刘海栏右键菜单与展开面板（Sapphire 对齐） */
+"island.settings" = "设置…";
+"island.stage.music" = "音乐";
+"island.stage.weather" = "天气";
+"island.stage.calendar" = "日历";
+"island.stage.focus" = "专注";
+"island.stage.feelsLike" = "体感";

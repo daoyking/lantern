@@ -34,6 +34,9 @@ public enum DefaultsKey: String {
     
     // MARK: - Dynamic Island
     case islandAnimationEnabled = "notchisle_island_animation_enabled"
+    // Hover 交互：停留刘海自动展开；延迟为意图延迟（滑过不误开）。
+    case islandHoverExpandEnabled = "notchisle_island_hover_expand_enabled"
+    case islandHoverExpandDelay = "notchisle_island_hover_expand_delay"
     case islandShowCPU = "notchisle_island_show_cpu"
     case islandShowBattery = "notchisle_island_show_battery"
     case islandShowVolume = "notchisle_island_show_volume"

@@ -30,6 +30,11 @@ public final class MusicControllerService: BaseFeatureService {
     @Published public private(set) var trackTitle: String?
     @Published public private(set) var trackArtist: String?
     @Published public private(set) var isPlaying: Bool = false
+    /// 专辑封面原始数据（Sapphire 音乐块同款）。MediaRemote 私有框架在
+    /// macOS 15.4+/27 反复改签名，直接绑定必崩 —— 改走 Music.app
+    /// AppleScript 导出 raw data：只在切歌时跑一次、1.2s 硬预算、
+    /// Spotify 不支持则保持 nil（视图退回渐变占位）。
+    @Published public private(set) var artworkData: Data?
 
     // MARK: - Media-key encoding (pure, unit-tested)
 
@@ -90,6 +95,8 @@ public final class MusicControllerService: BaseFeatureService {
             trackTitle = nil
             trackArtist = nil
             isPlaying = false
+            artworkData = nil
+            artworkSignature = ""
         }
     }
 
@@ -107,6 +114,10 @@ public final class MusicControllerService: BaseFeatureService {
 
     // MARK: - Now-playing poll
 
+    /// 封面签名（标题+歌手）：只在切歌时才跑 artwork 导出，避免每 2s
+    /// 都拖一次几百毫秒的 raw data 读取。
+    private var artworkSignature: String = ""
+
     private func pollNow() {
         pollQueue.async { [weak self] in
             let reading = Self.readNowPlaying()
@@ -115,11 +126,70 @@ public final class MusicControllerService: BaseFeatureService {
                 self.trackTitle = reading?.title
                 self.trackArtist = reading?.artist
                 self.isPlaying = reading?.playing ?? false
+                // 切歌检测（主线程判签名，poll 队列跑导出）
+                let sig = "\(reading?.title ?? "")|\(reading?.artist ?? "")"
+                if sig != self.artworkSignature {
+                    self.artworkSignature = sig
+                    if reading == nil {
+                        self.artworkData = nil
+                    } else {
+                        self.pollQueue.async {
+                            let data = Self.readArtwork()
+                            DispatchQueue.main.async {
+                                self.artworkData = data
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     struct Reading { let title: String; let artist: String; let playing: Bool }
+
+    /// Music.app 封面导出脚本：raw data 以 «data PNGf…»/«data JPEG…»
+    /// 文本形式回流 stdout（Spotify 的 AppleScript 词典无 artwork，跳过）。
+    static func artworkScript() -> String {
+        """
+        tell application "Music"
+            if (player state as text) is "playing" then
+                try
+                    return raw data of artwork 1 of current track
+                end try
+            end if
+            return ""
+        end tell
+        """
+    }
+
+    static func readArtwork() -> Data? {
+        guard let out = runAppleScript(artworkScript()) else { return nil }
+        return parseArtworkHex(out)
+    }
+
+    /// Pure parser, unit-tested: extracts the hex payload from
+    /// osascript's raw-data rendering `«data <TYPE><HEX>»` — the 4-char
+    /// OSType (PNGf / JPEG) sits between «data and the hex payload.
+    static func parseArtworkHex(_ raw: String) -> Data? {
+        guard let match = raw.range(of: "«data [0-9A-Za-z]{4}[0-9A-Fa-f]+»", options: .regularExpression) else {
+            return nil
+        }
+        let token = String(raw[match])
+            .replacingOccurrences(of: "«data ", with: "")
+            .replacingOccurrences(of: "»", with: "")
+        let hex = String(token.dropFirst(4)) // strip 4-char OSType (PNGf/JPEG)
+        guard hex.count > 16, hex.count % 2 == 0 else { return nil }
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(hex.count / 2)
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
+            bytes.append(byte)
+            index = next
+        }
+        return Data(bytes)
+    }
 
     /// Runs the AppleScript on the calling (utility) thread; returns nil when
     /// no supported player is running or the script fails.

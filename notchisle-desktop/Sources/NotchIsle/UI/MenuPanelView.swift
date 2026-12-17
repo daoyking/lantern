@@ -278,12 +278,8 @@ struct MenuPanelView: View {
 
 // MARK: - Notifications
 
-extension Notification.Name {
-    /// Posted when the panel's close button / Esc is pressed; AppDelegate
-    /// listens and calls hidePanel().
-    static let lanternClosePanel = Notification.Name("lanternClosePanel")
-    static let notchisleOpenSettings = Notification.Name("notchisleOpenSettings")
-}
+// Notification.Name 的 lanternClosePanel / notchisleOpenSettings 定义已
+// 挪到 Core/Notifications.swift（测试 harness 也编译那一份）。
 
 // MARK: - Supporting Views
 
