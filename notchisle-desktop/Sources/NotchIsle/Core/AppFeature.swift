@@ -268,7 +268,7 @@ public enum AppFeature: String, CaseIterable, Identifiable {
         case .soundMuteToggle: return localized("desc", "Toggle system mute state")
         case .bluetoothRadar: return localized("desc", "Scan nearby Bluetooth devices with signal strength")
         case .cpuMonitor: return localized("desc", "Live CPU usage from Mach host statistics")
-        case .gpuMonitor: return localized("desc", "GPU model via system_profiler (no public utilization API)")
+        case .gpuMonitor: return localized("desc", "Reads the real GPU model via sysctl/system_profiler; macOS has no public GPU-utilization API")
         case .memoryMonitor: return localized("desc", "Live memory usage from VM statistics")
         case .networkMonitor: return localized("desc", "Live upload/download rates from network interfaces")
         case .batteryDisplay: return localized("desc", "Battery percentage and charging state (IOKit)")

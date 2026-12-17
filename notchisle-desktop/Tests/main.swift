@@ -1352,4 +1352,45 @@ do {
 
 cleanFeaturePrefs()
 
+print("▶ 占位页补实：GPU 型号解析（公开数据源，纯函数）")
+do {
+    let profiler = """
+        Displays:
+            Color LCD:
+              Display Type: Built-In Retina LCD
+              Chipset Model: Apple M3 Pro
+              Vendor: Apple (0x106b)
+              Resolution: 3456 x 2234 Retina
+        """
+    let gpu = GPUInfoParser.parse(systemProfilerText: profiler)
+    Check.that(gpu?.chipName == "Apple M3 Pro", "应从 system_profiler 解析出 GPU 型号")
+    Check.that(gpu?.vendor == "Apple (0x106b)", "应解析出 Vendor")
+    Check.that(gpu?.source == "system_profiler", "数据来源标注正确")
+
+    let viaSysctl = GPUInfoParser.parse(brandString: "  Apple M2 Max  ")
+    Check.that(viaSysctl?.chipName == "Apple M2 Max", "sysctl brand 去空白后作为芯片名")
+    Check.that(viaSysctl?.source == "sysctl", "sysctl 回落来源标注正确")
+    Check.that(GPUInfoParser.parse(systemProfilerText: "no gpu here") == nil,
+               "无 Chipset Model 时返回 nil（不伪造数据）")
+    Check.that(GPUInfoParser.parse(brandString: "   ") == nil, "空 brand 返回 nil")
+    let empty = GPUInfo(chipName: "", vendor: "", source: "x")
+    Check.that(empty.displayName == "未识别到 GPU", "未识别时文案诚实")
+}
+
+print("▶ 占位页补实：5 个无公开写入 API 的 stub 保持诚实标注，描述指向真实系统面板")
+do {
+    let catalog = FeatureCatalog.shared
+    // 诚实原则：这些功能没有公开写入 API，点击只打开对应系统设置面板，
+    // 因此仍标 stub（不谎称 native），但描述文案须明确告诉用户真实行为。
+    for f in [AppFeature.doubleClickSpeed, .cursorSize, .notificationSound, .gpuMonitor, .portControl] {
+        Check.that(catalog.metadata(for: f).implementation == .stub,
+                   "\(f.rawValue) 应保持 stub 诚实标注（无公开写入 API）")
+        let desc = f.descriptionText
+        Check.that(!desc.isEmpty, "\(f.rawValue) 描述不应为空")
+    }
+    // 6 个原占位页对应的服务单例可实例化（视图在 build.sh 注册，不进测试编译）
+    Check.that(AppActivityService.shared.activities.isEmpty, "App 活动初始为空")
+    Check.that(WindowOverviewService.shared.totalCount >= 0, "窗口总览可读取")
+}
+
 Check.finish()

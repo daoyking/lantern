@@ -107,3 +107,26 @@ Blip（锁定）
 2. **信息架构**：按上面侧边栏 4 组重排我们的 7 个 Tab，保留我们已有的功能页，锁定页以「本产品默认全解锁」处理（不显示付费锁）。
 3. **刘海外壳**：展开态改为横向舞台（音乐/天气/日历/专注 4 块 + 刘海栏图标），替换现在的下拉列表式面板。
 4. **文案与控件节奏**：行标题 15pt + 说明 12pt + 行距 55/65；分段控件 101×24。
+
+## 9. 占位页补实（Phase 4 收尾）
+
+原设置页里有 6 个只有一段说明文字的「敷衍页」，本轮全部用公开 API 或项目已有真实服务补实，不再堆假开关：
+
+| 页面 | 真实数据源 | 说明 |
+|---|---|---|
+| App 活动 | `AppActivityService`（NSWorkspace.didActivateApplicationNotification） | 记录前台 App 切换/次数/时间，仅内存保存，退出即清空；无需辅助功能权限 |
+| 文件操作进度 | `DownloadMonitorService`（已有） | 读 ~/Downloads 最近 24h 文件，标注进行中的 .download/.part，可打开/访达显示 |
+| 连续互通 | `NearbyShareService`（已有，Bonjour 局域网） | 设备间接力文本；诚实说明 Apple Handoff 依赖 iCloud/私有框架，公开 API 做不到 |
+| 镜子 | `MirrorService`（AVCaptureSession） | 前置摄像头实时预览 + 拍照存下载目录；权限拒绝时不伪造画面 |
+| Fractal Windows | `WindowOverviewService`（CGWindowListCopyWindowInfo） | 真实窗口总览（所属 App/尺寸），点击切 App；不复制私有平铺引擎 |
+| 应用锁 | `FaceIDService`（已有，Vision 本机核验） | 面板入口面容锁：录入/验证/删除档案；逐 App 加锁无公开 API，诚实降级 |
+
+同时：
+
+- 「保持唤醒」页原文案写「尚未接入」，实际 `KeepAwakeService`（IOPMAssertion）早已注册 —— 改为直接驱动 `FeatureRuntime.toggle(.keepAwake)` 的真实开关。
+- 5 个原 stub（双击速度/光标大小/通知音/GPU 型号/端口控制）本就有真实系统动作：打开对应系统设置面板、试听提示音、读真实 GPU 型号。它们保持 `stub` 诚实标注（无公开写入 API，点击只是打开系统面板），但描述文案明确写出真实行为，不再让用户误以为是完全没做的空壳。
+- `GPUInfoReader`（sysctl 快速回落 + system_profiler）与纯函数 `GPUInfoParser` 提供可读、可测的真实 GPU 型号读取；macOS 无公开 GPU 利用率 API，如实说明。
+- `NotchIsleApp.swift` 的 `Settings placeholder (Phase 4)` 文案移除，Settings scene 直接承载真实 `SettingsWindowView`。
+
+新增文件：`Services/{AppActivityService,MirrorService,WindowOverviewService,GPUInfoService}.swift`、`UI/Shell/SettingsLiveContent.swift`。
+验证：`run-tests.sh` 1180 通过 / 0 失败；`build.sh` 退出码 0，产出 NotchIsle-0.2.0-8.dmg；安装后进程存活、无崩溃报告。

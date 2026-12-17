@@ -118,23 +118,13 @@ enum ShellPage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 尚未接入的页面：进入后显示说明，而不是假的开关
+    /// 尚未接入的页面：进入后显示说明，而不是假的开关。
+    /// 原来的 6 个占位页（App 活动/文件进度/连续互通/镜子/Fractal/应用锁）
+    /// 已用公开 API 或已有真实服务补实，不再走占位分支。
     var placeholderText: String? {
         switch self {
-        case .appActivity:
-            return "NotchIsle 不会记录每个 App 的活动统计。这里保留与 Sapphire 一致的入口位置；若你需要，后续版本可接入前台应用时长统计。"
-        case .fileProgress:
-            return "文件操作进度会在 Finder 拖放、下载完成时以实时活动呈现。当前版本尚未接入该事件源。"
-        case .continuity:
-            return "连续互通（跨设备接力）依赖 iCloud 与 Handoff，本版本暂未实现。"
-        case .mirror:
-            return "镜子功能会调用摄像头做预览，本版本未启用；相关权限可在「认证」页查看。"
-        case .fractal:
-            return "Fractal Windows 是 Sapphire 的窗口收纳实验功能，本版本用「窗口分区」提供等价的贴边布局。"
-        case .applock:
-            return "应用锁依赖认证服务；本版本提供面容解锁与靠近解锁能力，逐 App 加锁将在后续版本补齐。"
-        case .auth:
-            return nil
+        case .general:
+            return "通用设置正在整理中，当前可用的行为项见「概览」与对应功能页。"
         default:
             return nil
         }
@@ -179,6 +169,7 @@ struct SettingsWindowView: View {
 
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var update = UpdateChecker.shared
+    @ObservedObject private var runtime = FeatureRuntime.shared
 
     private var filteredPages: [ShellPage] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -332,6 +323,13 @@ struct SettingsWindowView: View {
         case .fileshelf: fileshelfPage
         case .agent: agentPage
         case .about: aboutPage
+        // ── 用公开 API / 已有真实服务补实的页面 ──
+        case .appActivity: LiveAppActivityContent()
+        case .fileProgress: LiveFileProgressContent()
+        case .continuity: LiveContinuityContent()
+        case .mirror: LiveMirrorContent()
+        case .fractal: LiveWindowOverviewContent()
+        case .applock: LiveAppLockContent()
         default:
             ShellPlaceholderPage(
                 title: page.title,
@@ -589,9 +587,26 @@ struct SettingsWindowView: View {
 
     private var caffeinatePage: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ShellPageHeader(title: "保持唤醒", subtitle: "在演示、下载或导出时阻止系统休眠。")
+            ShellPageHeader(title: "保持唤醒", subtitle: "在演示、下载或导出时，用 IOPMAssertion 阻止系统休眠。")
 
-            ShellNote(icon: "cup.and.saucer", text: "当前版本尚未接入保持唤醒（Caffeinate）。该入口保留为后续能力位，开启后会在刘海栏出现一杯咖啡图标，点击即在指定时长内阻止休眠。")
+            ShellCard(padding: 0) {
+                VStack(spacing: 0) {
+                    ShellRow(title: "阻止休眠", desc: runtime.isActive(.keepAwake)
+                        ? "已持有电源断言，Mac 不会因闲置自动睡眠。"
+                        : "未启用，系统按正常策略休眠。") {
+                        Toggle("", isOn: Binding(
+                            get: { runtime.isActive(.keepAwake) },
+                            set: { _ in runtime.toggle(.keepAwake) }
+                        ))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+
+            ShellNote(icon: "cup.and.saucer", text: "开启即调用系统 IOPMAssertion（与 `caffeinate` 命令同源），关闭或退出应用时自动释放。电池供电时仍可能被系统强制睡眠。")
         }
     }
 

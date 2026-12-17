@@ -29,6 +29,9 @@ xcrun swiftc -target arm64-apple-macosx14.0 -sdk "$SDK" \
     Sources/NotchIsle/Core/PanelLayout.swift \
     Sources/NotchIsle/Core/WindowSnapGeometry.swift \
     Sources/NotchIsle/Services/SystemMetrics.swift \
+    Sources/NotchIsle/Services/GPUInfoService.swift \
+    Sources/NotchIsle/Services/AppActivityService.swift \
+    Sources/NotchIsle/Services/WindowOverviewService.swift \
     Sources/NotchIsle/Services/EnergyMonitorService.swift \
     Sources/NotchIsle/Services/SystemSettingsService.swift \
     Sources/NotchIsle/Services/ScrollInversionService.swift \

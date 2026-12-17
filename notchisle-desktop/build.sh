@@ -108,8 +108,12 @@ build() {
         Sources/NotchIsle/Services/FocusService.swift
         Sources/NotchIsle/Services/QuickLaunchService.swift
         Sources/NotchIsle/Services/FileShelfService.swift
-        Sources/NotchIsle/Services/DownloadMonitorService.swift
-        Sources/NotchIsle/Services/BluetoothRadarService.swift
+    Sources/NotchIsle/Services/DownloadMonitorService.swift
+    Sources/NotchIsle/Services/AppActivityService.swift
+    Sources/NotchIsle/Services/MirrorService.swift
+    Sources/NotchIsle/Services/WindowOverviewService.swift
+    Sources/NotchIsle/Services/GPUInfoService.swift
+    Sources/NotchIsle/Services/BluetoothRadarService.swift
         Sources/NotchIsle/Services/VisionRecognition.swift
         Sources/NotchIsle/Services/SportsLiveService.swift
         Sources/NotchIsle/Services/FinanceWidgetService.swift
@@ -138,6 +142,7 @@ build() {
         Sources/NotchIsle/UI/SettingsView.swift
         Sources/NotchIsle/UI/Shell/ShellTheme.swift
         Sources/NotchIsle/UI/Shell/ShellComponents.swift
+        Sources/NotchIsle/UI/Shell/SettingsLiveContent.swift
         Sources/NotchIsle/UI/Shell/SettingsWindowView.swift
         Sources/NotchIsle/UI/Shell/SettingsWindowController.swift
     )
