@@ -179,9 +179,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.title = Strings.appName.value
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        if #available(macOS 11.0, *) { window.titlebarSeparatorStyle = .none }
         window.isReleasedWhenClosed = false
         window.level = .normal
-        window.backgroundColor = .clear
+        // fullSizeContentView 下交通灯所在的 ~38pt 标题条由 window.backgroundColor
+        // 绘制；用 clear 会透出后面的壁纸，让红黄绿按钮看起来悬浮。填成与面板渐变
+        // 顶部一致的不透明深色，按钮所在区域就有实底，窗口圆角仍由系统裁剪。
+        window.backgroundColor = NSColor(red: 0.04, green: 0.12, blue: 0.27, alpha: 1.0)
         window.hasShadow = true
         window.isMovableByWindowBackground = true
         window.minSize = NSSize(width: 760, height: 520)
