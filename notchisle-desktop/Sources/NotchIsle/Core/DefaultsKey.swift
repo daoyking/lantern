@@ -12,6 +12,8 @@ public enum DefaultsKey: String {
     case panelOpacity = "notchisle_panel_opacity"
     case panelPosition = "notchisle.panel.position"
     case showAnimations = "notchisle_show_animations"
+    /// 刘海面板展开动画方式：0=淡入 1=滑动 2=弹跳（见 IslandTransitionStyle）
+    case islandTransitionStyle = "notchisle_island_transition_style"
     
     // MARK: - Feature enable states (accessors)
     public static func featureEnabledKey(_ featureRawValue: String) -> String {
@@ -37,6 +39,8 @@ public enum DefaultsKey: String {
     // Hover 交互：停留刘海自动展开；延迟为意图延迟（滑过不误开）。
     case islandHoverExpandEnabled = "notchisle_island_hover_expand_enabled"
     case islandHoverExpandDelay = "notchisle_island_hover_expand_delay"
+    /// 锁屏后忽略悬停与点击，避免误触（通用页「行为」区）
+    case islandNoExpandWhenLocked = "notchisle_island_no_expand_when_locked"
     case islandShowCPU = "notchisle_island_show_cpu"
     case islandShowBattery = "notchisle_island_show_battery"
     case islandShowVolume = "notchisle_island_show_volume"

@@ -44,6 +44,16 @@ struct DynamicIslandFace: View {
     @AppStorage(DefaultsKey.islandShowMemory.rawValue) private var showMemory = true
     @AppStorage(DefaultsKey.islandShowBattery.rawValue) private var showBattery = true
     @AppStorage(DefaultsKey.islandShowNetwork.rawValue) private var showNetwork = true
+    // 展开动画方式 / 开关（外观页可选，改后立即作用到 morph）
+    @AppStorage(DefaultsKey.islandTransitionStyle.rawValue) private var transitionStyle = 1
+    @AppStorage(DefaultsKey.showAnimations.rawValue) private var animationsOn = true
+    // 展开态背景不透明度（外观页可调）；闭合态保持 0.95 纯黑以贴合硬件刘海。
+    @AppStorage(DefaultsKey.panelOpacity.rawValue) private var panelOpacity = 1.0
+
+    private var morphAnimation: Animation? {
+        guard animationsOn else { return nil }
+        return (IslandTransitionStyle(rawValue: transitionStyle) ?? .slide).open
+    }
 
     private enum IslandSlot { case nextEvent, timer, focus, gemini, sports, finance, volume, cpu, memory, battery, network }
 
@@ -103,7 +113,7 @@ struct DynamicIslandFace: View {
                 // Sapphire 的玻璃卡：材质打底 + 深色罩（不完全压死，
                 // 留一点材质的透光层次），细白描边只出现在展开态。
                 RoundedRectangle(cornerRadius: service.expanded ? 20 : 0, style: .continuous)
-                    .fill(Color.black.opacity(service.expanded ? 0.82 : 0.95))
+                    .fill(Color.black.opacity(service.expanded ? 0.82 * panelOpacity : 0.95))
             }
             .overlay(
                 RoundedRectangle(cornerRadius: service.expanded ? 20 : 0, style: .continuous)
@@ -141,7 +151,7 @@ struct DynamicIslandFace: View {
             }
         }
         // 齿轮/图标排/展开内容已全部并入上方 ZStack 同树渲染。
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: service.expanded)
+        .animation(morphAnimation, value: service.expanded)
     }
 
     // MARK: - Idle: clock wings (time on the left, date + weather on the right)

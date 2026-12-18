@@ -130,3 +130,17 @@ Blip（锁定）
 
 新增文件：`Services/{AppActivityService,MirrorService,WindowOverviewService,GPUInfoService}.swift`、`UI/Shell/SettingsLiveContent.swift`。
 验证：`run-tests.sh` 1180 通过 / 0 失败；`build.sh` 退出码 0，产出 NotchIsle-0.2.0-8.dmg；安装后进程存活、无崩溃报告。
+
+## 10. 灵动岛自定义项去伪存真（摆设控件接线）
+
+用户核查"灵动岛能自定义什么"时发现外观页多个控件改了不生效。本轮把 6 处全部修好（先修错绑与写死控件，再合并开关与接透明度）：
+
+| # | 问题 | 修复 |
+|---|---|---|
+| 5 | 通用页"悬停时展开"错绑 `$showAnimations`；"锁定时不展开"错绑废弃的 `$islandAnimation` | 前者改绑真开关 `$islandHoverExpand`；后者新增 `DefaultsKey.islandNoExpandWhenLocked`，`DynamicIslandService` 监听 `com.apple.screenIsLocked/Unlocked` 分布式通知，锁屏真实忽略悬停/点击并折叠面板 |
+| 4 | 外观页"动画方式 淡入/滑动/弹跳"写死 `.constant(1)` | 新增 `IslandTransitionStyle`（fade/slide/bounce，各自 open/close Animation），`DefaultsKey.islandTransitionStyle` 持久化，`ShellSegmentedRow` 真绑定；展开/收起动画随之切换 |
+| 2+3 | `showAnimations` / `islandAnimationEnabled` 两个开关语义重叠且都无消费点 | 合并为唯一开关 `showAnimations`：`DynamicIslandService.animationsEnabled` 与视图 `morphAnimation` 都读它，关闭时 `withAnimation(nil)` 直接跳变；删除重复的"岛屿动画"入口与废弃状态变量 |
+| 1 | `panelOpacity` 滑块无任何消费点（背景写死 0.82） | `DynamicIslandFace` 读 `panelOpacity`，展开态背景改为 `0.82 * panelOpacity`；闭合态保持 0.95 纯黑不跟随，避免露出桌面破坏刘海错觉 |
+| 6 | "面板不透明度/显示动画"在概览页与外观页重复 | 概览页外观卡改为"快速设置"（只留悬停/动画真开关），不透明度统一到外观页；概览页加指引 |
+
+验证：`run-tests.sh` 1180/0；`build.sh` 退出码 0，产出 NotchIsle-0.2.0-9.dmg；安装后进程存活（PID 8515），近 3 分钟无崩溃报告。

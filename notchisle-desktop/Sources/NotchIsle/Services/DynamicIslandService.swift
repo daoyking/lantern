@@ -12,6 +12,45 @@ import Combine
 import Foundation
 import SwiftUI
 
+/// 刘海面板展开/收起的动画方式（设置页「外观」可选）。
+/// rawValue 直接持久化到 DefaultsKey.islandTransitionStyle。
+public enum IslandTransitionStyle: Int, CaseIterable {
+    case fade = 0
+    case slide = 1
+    case bounce = 2
+
+    public var label: String {
+        switch self {
+        case .fade:   return "淡入"
+        case .slide:  return "滑动"
+        case .bounce: return "弹跳"
+        }
+    }
+
+    /// 展开动画。淡入用透明度、滑动用 snappy、弹跳用低阻尼 spring。
+    public var open: Animation {
+        switch self {
+        case .fade:   return .easeInOut(duration: 0.28)
+        case .slide:  return .spring(response: 0.35, dampingFraction: 0.8)
+        case .bounce: return .spring(response: 0.45, dampingFraction: 0.55)
+        }
+    }
+
+    /// 收起动画：比展开略快，避免关面板时拖沓。
+    public var close: Animation {
+        switch self {
+        case .fade:   return .easeInOut(duration: 0.20)
+        case .slide:  return .snappy(duration: 0.22)
+        case .bounce: return .spring(response: 0.30, dampingFraction: 0.6)
+        }
+    }
+
+    public static func fromDefaults() -> IslandTransitionStyle {
+        let raw = UserDefaults.standard.integer(forKey: DefaultsKey.islandTransitionStyle.rawValue)
+        return IslandTransitionStyle(rawValue: raw) ?? .slide
+    }
+}
+
 public final class DynamicIslandService: BaseFeatureService {
 
     /// Instance registered with FeatureRuntime — the island window's owner.
@@ -118,6 +157,41 @@ public final class DynamicIslandService: BaseFeatureService {
     private var hoverExpandEnabled: Bool {
         Self.slotEnabled(.islandHoverExpandEnabled, defaultIfUnset: true)
     }
+    /// 「锁定时不展开」：锁屏后忽略悬停与点击。默认开启，避免锁屏误触。
+    private var noExpandWhenLocked: Bool {
+        Self.slotEnabled(.islandNoExpandWhenLocked, defaultIfUnset: true)
+    }
+    /// 统一动画开关（原 showAnimations / islandAnimationEnabled 合并后的唯一来源）。
+    public var animationsEnabled: Bool {
+        Self.slotEnabled(.showAnimations, defaultIfUnset: true)
+    }
+    /// 由 DistributedNotificationCenter 的 com.apple.screenIsLocked/Unlocked 驱动。
+    private var screenLocked = false
+    private var lockObserver: NSObjectProtocol?
+    private var unlockObserver: NSObjectProtocol?
+
+    private func startLockObservers() {
+        guard lockObserver == nil else { return }
+        let center = DistributedNotificationCenter.default()
+        lockObserver = center.addObserver(
+            forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.screenLocked = true
+            self?.forceCollapsePanel()
+        }
+        unlockObserver = center.addObserver(
+            forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in self?.screenLocked = false }
+    }
+
+    private func stopLockObservers() {
+        let center = DistributedNotificationCenter.default()
+        if let lockObserver { center.removeObserver(lockObserver) }
+        if let unlockObserver { center.removeObserver(unlockObserver) }
+        lockObserver = nil
+        unlockObserver = nil
+        screenLocked = false
+    }
 
     private func syncHoverSettings() {
         let delay = UserDefaults.standard.double(forKey: DefaultsKey.islandHoverExpandDelay.rawValue)
@@ -144,11 +218,13 @@ public final class DynamicIslandService: BaseFeatureService {
         createPanelIfNeeded()
         panel?.orderFrontRegardless()   // non-activating: never steals focus
         startTimer()
+        startLockObservers()
     }
 
     override public func stop() throws {
         timer?.invalidate()
         timer = nil
+        stopLockObservers()
         hoverHeartbeat?.invalidate()
         hoverHeartbeat = nil
         pendingTransition?.cancel()
@@ -162,6 +238,7 @@ public final class DynamicIslandService: BaseFeatureService {
         timer?.invalidate()
         hoverHeartbeat?.invalidate()
         pendingTransition?.cancel()
+        stopLockObservers()
     }
 
     // MARK: - Public API (wired from the island face)
@@ -169,11 +246,13 @@ public final class DynamicIslandService: BaseFeatureService {
     /// Slab/panel click — routed through the hover state machine so a click
     /// during hover promotes the panel to pinned instead of fighting it.
     public func islandClicked() {
+        if screenLocked && noExpandWhenLocked { return }
         runHoverAction(hoverState.click(now: Date()))
     }
 
     /// SwiftUI .onHover callback from the face.
     public func hoverChanged(_ hovering: Bool) {
+        if screenLocked && noExpandWhenLocked { return }
         if hovering {
             guard hoverExpandEnabled else { return }
             syncHoverSettings()
@@ -254,7 +333,8 @@ public final class DynamicIslandService: BaseFeatureService {
             self.applyPanelFrame(expanded: true)
             self.pendingTransition = DispatchWorkItem { [weak self] in
                 guard let self else { return }
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                let style = IslandTransitionStyle.fromDefaults()
+                withAnimation(self.animationsEnabled ? style.open : nil) {
                     self.expanded = true
                 }
             }
@@ -270,7 +350,8 @@ public final class DynamicIslandService: BaseFeatureService {
         guard expanded else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            withAnimation(.snappy(duration: 0.22)) { self.expanded = false }
+            let style = IslandTransitionStyle.fromDefaults()
+            withAnimation(self.animationsEnabled ? style.close : nil) { self.expanded = false }
             self.pendingTransition = DispatchWorkItem { [weak self] in
                 self?.applyPanelFrame(expanded: false)
             }

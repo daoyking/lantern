@@ -140,9 +140,10 @@ struct SettingsWindowView: View {
     @AppStorage(DefaultsKey.panelOpacity.rawValue) private var panelOpacity: Double = 1.0
     @AppStorage(DefaultsKey.showAnimations.rawValue) private var showAnimations = true
     @AppStorage("notchisle.appLanguage") private var language: AppLanguage = .simplifiedChinese
-    @AppStorage(DefaultsKey.islandAnimationEnabled.rawValue) private var islandAnimation = true
+    @AppStorage(DefaultsKey.islandTransitionStyle.rawValue) private var islandTransition = 1
     @AppStorage(DefaultsKey.islandHoverExpandEnabled.rawValue) private var islandHoverExpand = true
     @AppStorage(DefaultsKey.islandHoverExpandDelay.rawValue) private var islandHoverDelay: Double = 0.18
+    @AppStorage(DefaultsKey.islandNoExpandWhenLocked.rawValue) private var noExpandWhenLocked = true
     @AppStorage(DefaultsKey.clipboardMaxItems.rawValue) private var clipboardMaxItems = 30
     @AppStorage(DefaultsKey.clipboardSyncEnabled.rawValue) private var clipboardSync = false
     @AppStorage(DefaultsKey.monitorRefreshInterval.rawValue) private var monitorInterval = 2
@@ -364,14 +365,9 @@ struct SettingsWindowView: View {
 
             ShellNote(text: "灵屿默认解锁全部功能，没有订阅门控。所有开关即时生效，无需重启。")
 
-            ShellSectionTitle(text: "外观")
+            ShellSectionTitle(text: "快速设置")
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
-                    ShellSliderRow(title: "面板不透明度", desc: "刘海面板展开时的背景不透明度。",
-                                   value: $panelOpacity, range: 0.5...1.0, step: 0.05,
-                                   format: { "\(Int($0 * 100))%" })
-                    ShellToggleRow(title: "显示动画", desc: "展开、收起与小组件切换时使用过渡动画。",
-                                   isOn: $showAnimations)
                     ShellToggleRow(title: "悬停展开", desc: "鼠标停留刘海后自动展开面板；快速滑过不会误触。",
                                    isOn: $islandHoverExpand)
                     if islandHoverExpand {
@@ -379,11 +375,13 @@ struct SettingsWindowView: View {
                                        value: $islandHoverDelay, range: 0.1...0.6, step: 0.05,
                                        format: { String(format: "%.2f 秒", $0) })
                     }
-                    ShellToggleRow(title: "岛屿动画", desc: "实时活动进出时播放灵动岛式动画。",
-                                   isOn: $islandAnimation, showDivider: false)
+                    ShellToggleRow(title: "显示动画", desc: "展开、收起与小组件切换时使用过渡动画。",
+                                   isOn: $showAnimations, showDivider: false)
                 }
                 .padding(.horizontal, 16)
             }
+
+            ShellNote(icon: "info.circle", text: "不透明度与动画手感在左侧「外观」页调整。")
         }
     }
 
@@ -416,9 +414,9 @@ struct SettingsWindowView: View {
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
                     ShellToggleRow(title: "悬停时展开", desc: "鼠标移到刘海区域上方时自动展开面板。",
-                                   isOn: $showAnimations)
+                                   isOn: $islandHoverExpand)
                     ShellToggleRow(title: "锁定时不展开", desc: "Mac 锁屏后忽略悬停与点击，避免误触。",
-                                   isOn: $islandAnimation)
+                                   isOn: $noExpandWhenLocked)
                     ShellSliderRow(title: "面板刷新间隔", desc: "CPU、内存等指标刷新频率。",
                                    value: Binding(
                                         get: { Double(monitorInterval) },
@@ -454,8 +452,9 @@ struct SettingsWindowView: View {
                 VStack(spacing: 0) {
                     ShellSliderRow(title: "不透明度", desc: nil, value: $panelOpacity,
                                    range: 0.5...1.0, step: 0.05, format: { "\(Int($0 * 100))%" })
-                    ShellSegmentedRow(title: "动画", desc: "小组件进出时的过渡方式。",
-                                      options: ["淡入", "滑动", "弹跳"], selection: .constant(1))
+                    ShellSegmentedRow(title: "动画方式", desc: "刘海展开/收起时的过渡手感。",
+                                      options: IslandTransitionStyle.allCases.map(\.label),
+                                      selection: $islandTransition)
                     ShellToggleRow(title: "显示动画", desc: nil, isOn: $showAnimations, showDivider: false)
                 }
                 .padding(.horizontal, 16)
@@ -492,7 +491,6 @@ struct SettingsWindowView: View {
 
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
-                    ShellToggleRow(title: "岛屿动画", desc: "活动出现与消失时播放灵动岛动画。", isOn: $islandAnimation)
                     ShellToggleRow(title: "电池", desc: "充电与低电量时显示。", isOn: $showBattery)
                     ShellToggleRow(title: "音量", desc: "调节音量时短暂显示。", isOn: $showVolume)
                     ShellToggleRow(title: "时间", desc: "刘海左侧常驻时间。", isOn: $showTime)
