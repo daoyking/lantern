@@ -219,49 +219,47 @@ struct DynamicIslandFace: View {
     ///
     /// Sapphire 翼条视觉纪律：**正常态一律单色白（不同透明度分层）**，
     /// 颜色只在语义异常时出现（CPU 过载橙/红、低电红、充电绿）。
+    /// Idle 三层信息架构（glanceable + contextual）：
+    ///  · 常驻层：时间（唯一视觉锚点，19pt）+ 天气 + 电量 —— 封顶 3 项
+    ///  · 情境层：CPU / 内存 / 网速仅在越界时浮现，平时完全不占空间
+    ///  · 活动层：音乐 / 计时器 / 日程临近时由 chip 抢占（展开态的舞台/hero）
+    /// 视觉纪律：正常态单色白，语义色只在异常时出现；无意义图标一律不占空间。
     private var idleWing: some View {
         HStack(spacing: 0) {
-            // 左翼：时间 + CPU/内存
+            // 左翼：时间主角 + 异常才显的诊断指标
             HStack(spacing: 11) {
                 if showTime {
                     Text(Self.timeFormatter.string(from: service.now))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(.white)
                 }
-                if enabledSlots.contains(.cpu) { barChip(.cpu) }
-                if enabledSlots.contains(.memory) { barChip(.memory) }
+                // 焦点 chip：一次最多一个，异常优先、活动次之（避免拥挤）
+                idleFocusChip
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 16)
             .contentShape(Rectangle())
             .onTapGesture { service.islandClicked() }
 
-            // The real notch occupies the middle of the slab.
-            Color.clear.frame(width: 184)
+            // 中间仅真刘海才让位；无刘海屏/外接屏改为紧凑弹性间距。
+            if DynamicIslandService.hasHardwareNotch {
+                Color.clear.frame(width: 184)
+            } else {
+                Spacer(minLength: 8)
+            }
 
-            // 右翼：电量 / 网速 / 天气 / 日期
+            // 右翼：天气 + 电量（常驻）；网速仅下载活跃时加入
             HStack(spacing: 11) {
-                if enabledSlots.contains(.battery) { barChip(.battery) }
-                if enabledSlots.contains(.network) { barChip(.network) }
-                if showDate {
-                    Text(Self.dateFormatter.string(from: service.now))
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.white.opacity(0.55))
-                        .lineLimit(1)
-                }
                 if showWeather, let temp = service.weatherTempC {
-                    HStack(spacing: 3) {
-                        if let code = service.weatherCode {
-                            Image(systemName: IslandWeatherService.symbol(for: code))
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundColor(.white.opacity(0.8))
-                        }
-                        Text("\(Int(temp))°")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(.white.opacity(0.92))
-                    }
+                    // 常驻层去掉 9.5pt 小图标，只留清晰的数值（放大到 12.5pt）
+                    Text("\(Int(temp))°")
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(.white.opacity(0.92))
                 }
+                if enabledSlots.contains(.battery) { barChip(.battery) }
+                if networkNeedsAttention { barChip(.network) }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 16)
@@ -269,6 +267,41 @@ struct DynamicIslandFace: View {
             .onTapGesture { service.islandClicked() }
         }
         .animation(.snappy(duration: 0.3), value: service.weatherTempC)
+    }
+
+    // 情境层阈值：越界才显示，正常态完全隐藏（低熵、低频切换不会抖动布局）。
+    private var cpuNeedsAttention: Bool {
+        enabledSlots.contains(.cpu) && service.cpuPercent >= DynamicIslandService.IslandAttention.cpuPercent
+    }
+    private var memoryNeedsAttention: Bool {
+        enabledSlots.contains(.memory) && service.memoryPercent >= DynamicIslandService.IslandAttention.memoryPercent
+    }
+    private var networkNeedsAttention: Bool {
+        enabledSlots.contains(.network) && service.networkDownKBps >= DynamicIslandService.IslandAttention.networkDownKBps
+    }
+
+    /// 活动层：idle 一次只显示一个焦点 chip。优先级——异常指标 > 进行中的
+    /// 活动（音乐/计时器/日程/专注）。这样默认态极简，有真实事件才抢占。
+    @ViewBuilder
+    private var idleFocusChip: some View {
+        if cpuNeedsAttention {
+            barChip(.cpu)
+        } else if memoryNeedsAttention {
+            barChip(.memory)
+        } else if let activity = idleActivity {
+            barChip(activity)
+        }
+    }
+
+    /// idle 抢占用的最高优先级活动。音乐播放中优先级最高，其次计时器 /
+    /// 专注 / 临近日程；都无活动则返回 nil（左翼只剩时间主角）。
+    private var idleActivity: IslandSlot? {
+        if musicHeroActive { return nil } // 音乐播放时走 hero 区，idle 不重复
+        if showTimer, timer.endAt != nil { return .timer }
+        if showFocus, focus.endAt != nil { return .focus }
+        if showNextEvent, calendar.nextEvent != nil { return .nextEvent }
+        if showGemini, gemini.isOpen { return .gemini }
+        return nil
     }
 
     /// 刘海栏里的小指标：图标 + 数值，图标 9.5pt 白系、数值 11pt。

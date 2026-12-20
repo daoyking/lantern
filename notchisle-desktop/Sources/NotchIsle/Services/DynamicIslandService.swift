@@ -66,6 +66,22 @@ public final class DynamicIslandService: BaseFeatureService {
         return h >= 24 ? h : 32
     }
 
+    /// True only when a physical notch exists (safe-area top >= 24pt).
+    /// The idle slab reserves its 184pt centre gap for the hardware notch
+    /// only in this case; on flat / external displays that gap is dead space.
+    static var hasHardwareNotch: Bool {
+        (NSScreen.main?.safeAreaInsets.top ?? 0) >= 24
+    }
+
+    /// Thresholds for "show only when abnormal" idle diagnostics (P0).
+    /// Idle no longer carries CPU / memory / network as always-on clutter —
+    /// they surface only past these marks, matching the settings copy.
+    public enum IslandAttention {
+        public static let cpuPercent: Double = 80
+        public static let memoryPercent: Double = 85
+        public static let networkDownKBps: Double = 100
+    }
+
     /// Idle state carries the clock wing: time / date / weather live on the
     /// idle slab (user request: they leave the expanded hub entirely). The
     /// slab is wide enough for the hardware notch (184pt) plus a right wing

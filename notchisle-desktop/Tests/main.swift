@@ -1393,4 +1393,17 @@ do {
     Check.that(WindowOverviewService.shared.totalCount >= 0, "窗口总览可读取")
 }
 
+print("▶ idle 三层信息架构：异常阈值常量（正常态隐藏、越界才显）")
+do {
+    let a = DynamicIslandService.IslandAttention.self
+    Check.that(a.cpuPercent == 80, "CPU 异常阈值 80%")
+    Check.that(a.memoryPercent == 85, "内存异常阈值 85%")
+    Check.that(a.networkDownKBps == 100, "网速异常阈值 100KB/s")
+    // 阈值语义：正常态（低于阈值）不浮现，越界才显
+    Check.that(26.0 < a.cpuPercent, "截图中的 26% CPU 属正常态，应隐藏")
+    Check.that(5.0 < a.networkDownKBps, "截图中的 5KB/s 属正常态，应隐藏")
+    Check.that(92.0 >= a.cpuPercent, "92% CPU 越界，应浮现")
+    Check.that(320.0 >= a.networkDownKBps, "320KB/s 下载活跃，应浮现")
+}
+
 Check.finish()
