@@ -491,9 +491,8 @@ struct SettingsWindowView: View {
 
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
-                    ShellToggleRow(title: "电池", desc: "充电与低电量时显示。", isOn: $showBattery)
+                    ShellToggleRow(title: "电池", desc: "展开面板与刘海栏显示电量（菜单栏也有，不常驻刘海）。", isOn: $showBattery)
                     ShellToggleRow(title: "音量", desc: "调节音量时短暂显示。", isOn: $showVolume)
-                    ShellToggleRow(title: "时间", desc: "刘海左侧常驻时间。", isOn: $showTime)
                     ShellToggleRow(title: "日期", desc: "展开面板的时钟下显示完整日期。", isOn: $showDate)
                     ShellToggleRow(title: "CPU", desc: "占用率超过 80% 时才在刘海浮现。", isOn: $showCPU)
                     ShellToggleRow(title: "内存", desc: "占用率超过 85% 时才在刘海浮现。", isOn: $showMemory)

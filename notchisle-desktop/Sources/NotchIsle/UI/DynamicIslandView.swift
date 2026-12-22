@@ -26,7 +26,6 @@ struct DynamicIslandFace: View {
     // 赛事实况 / 行情（观察以便数据到达即重绘 chip 与 section）
     @ObservedObject var sports: SportsLiveService
     @ObservedObject var finance: FinanceWidgetService
-    @AppStorage(DefaultsKey.islandShowTime.rawValue) private var showTime = true
     @AppStorage(DefaultsKey.islandShowDate.rawValue) private var showDate = false
     @AppStorage(DefaultsKey.islandShowWeather.rawValue) private var showWeather = true
     @AppStorage(DefaultsKey.islandShowMusic.rawValue) private var showMusic = false
@@ -213,28 +212,18 @@ struct DynamicIslandFace: View {
             .frame(width: 18, height: 20)
     }
 
-    /// The idle slab flanks the hardware notch with one wing each side:
-    /// time lives alone on the left, metrics on the right — visually
-    /// balanced around the notch instead of crowding one corner.
-    ///
-    /// Sapphire 翼条视觉纪律：**正常态一律单色白（不同透明度分层）**，
-    /// 颜色只在语义异常时出现（CPU 过载橙/红、低电红、充电绿）。
-    /// Idle 三层信息架构（glanceable + contextual）：
-    ///  · 常驻层：时间（唯一视觉锚点，19pt）+ 天气 + 电量 —— 封顶 3 项
+    /// Idle 信息架构（遵循 Sapphire 参照 + 不与菜单栏重复）：
+    /// 菜单栏已经常驻时间 / 日期 / 电量 / 音量 / Wi-Fi，刘海再放一遍就是冗余。
+    /// 这里只展示**菜单栏没有、且一瞥即得**的独有信息：
+    ///  · 常驻层：天气（菜单栏默认无天气入口）——无天气数据则整条留空，贴近
+    ///    Sapphire「无活动时可隐藏」的收起态
     ///  · 情境层：CPU / 内存 / 网速仅在越界时浮现，平时完全不占空间
-    ///  · 活动层：音乐 / 计时器 / 日程临近时由 chip 抢占（展开态的舞台/hero）
+    ///  · 活动层：计时器 / 专注 / 日程临近时由 chip 抢占；音乐走展开态 hero
     /// 视觉纪律：正常态单色白，语义色只在异常时出现；无意义图标一律不占空间。
     private var idleWing: some View {
         HStack(spacing: 0) {
-            // 左翼：时间主角 + 异常才显的诊断指标
+            // 左翼：焦点 chip（异常优先 / 活动次之）；无事件时留白
             HStack(spacing: 11) {
-                if showTime {
-                    Text(Self.timeFormatter.string(from: service.now))
-                        .font(.system(size: 19, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(.white)
-                }
-                // 焦点 chip：一次最多一个，异常优先、活动次之（避免拥挤）
                 idleFocusChip
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -250,16 +239,14 @@ struct DynamicIslandFace: View {
                 Spacer(minLength: DynamicIslandService.idleCentreGap)
             }
 
-            // 右翼：天气 + 电量（常驻）；网速仅下载活跃时加入
+            // 右翼：天气（菜单栏默认没有，刘海独有）；网速仅下载活跃时加入
             HStack(spacing: 11) {
                 if showWeather, let temp = service.weatherTempC {
-                    // 常驻层去掉 9.5pt 小图标，只留清晰的数值（放大到 12.5pt）
                     Text("\(Int(temp))°")
                         .font(.system(size: 12.5, weight: .medium, design: .rounded))
                         .monospacedDigit()
                         .foregroundColor(.white.opacity(0.92))
                 }
-                if enabledSlots.contains(.battery) { barChip(.battery) }
                 if networkNeedsAttention { barChip(.network) }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
