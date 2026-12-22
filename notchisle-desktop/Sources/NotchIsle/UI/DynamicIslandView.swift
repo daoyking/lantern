@@ -243,10 +243,11 @@ struct DynamicIslandFace: View {
             .onTapGesture { service.islandClicked() }
 
             // 中间仅真刘海才让位；无刘海屏/外接屏改为紧凑弹性间距。
+            // 宽度统一走 idleCentreGap，与单元测试共用同一套判断逻辑。
             if DynamicIslandService.hasHardwareNotch {
-                Color.clear.frame(width: 184)
+                Color.clear.frame(width: DynamicIslandService.idleCentreGap)
             } else {
-                Spacer(minLength: 8)
+                Spacer(minLength: DynamicIslandService.idleCentreGap)
             }
 
             // 右翼：天气 + 电量（常驻）；网速仅下载活跃时加入

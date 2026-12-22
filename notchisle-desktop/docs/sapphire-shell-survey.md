@@ -162,3 +162,18 @@ Blip（锁定）
 - 设置页文案同步新行为：CPU/内存/网络描述改为"超过阈值时才浮现"，日期描述改为"展开面板显示"。
 
 新增测试：阈值常量断言（1187/0）；`build.sh` 退出码 0，产出 NotchIsle-0.2.0-10.dmg；安装后进程存活（PID 63073），近 3 分钟无崩溃报告。安装版 md5 与构建版不同是 install 脚本 `codesign --deep --sign -` 重签名所致，identifier 一致。
+
+## 12. 刘海分支双态测试（有刘海 / 无刘海）
+
+用户要求"再测一遍有刘海和没刘海两种情况"。一台机器只有一种屏幕，无法同时真实渲染两种形态，于是把判断抽成可注入纯函数，覆盖有刘海 / 无刘海 / 边界三种输入：
+
+- `DynamicIslandService.hasNotch(safeAreaTop:)`：`safeTop >= 24` 判有刘海
+- `DynamicIslandService.idleCentreGap(safeAreaTop:)`：有刘海返回 184pt（给硬件凹槽让位），无刘海返回 8pt（紧凑居中）
+- 视图两个分支统一读 `idleCentreGap`，与测试共用同一套逻辑，杜绝"测的和跑的不一致"
+
+测试断言（新增 8 条）：
+- 无刘海：safeTop=0/23 → 无刘海、留白 8pt
+- 有刘海：safeTop=24/32/38 → 有刘海、留白 184pt
+- 边界：23↔24 正确切换 8↔184
+
+实测：当前主屏 CQ27G40E（外接屏，safeTop=0）真实跑通无刘海紧凑分支，安装后进程存活（PID 84558）、无崩溃报告；有刘海分支由纯函数覆盖。run-tests 1195/0；build 0，产出 NotchIsle-0.2.0-11.dmg。

@@ -1406,4 +1406,24 @@ do {
     Check.that(320.0 >= a.networkDownKBps, "320KB/s 下载活跃，应浮现")
 }
 
+print("▶ 刘海分支双态测试：有刘海 / 无刘海 / 边界（纯函数覆盖两种屏幕）")
+do {
+    let notched = DynamicIslandService.hasNotch(safeAreaTop:)
+    let gap = DynamicIslandService.idleCentreGap(safeAreaTop:)
+
+    // 情况一：无刘海屏 / 外接屏（当前机器 CQ27G40E 即 safeTop=0）
+    Check.that(notched(0) == false, "safeTop=0 → 判定无刘海")
+    Check.that(gap(0) == 8, "无刘海 → 中间留白收成 8pt 紧凑居中，不留 184pt 死空白")
+
+    // 情况二：真刘海屏（safeTop 通常 32~38）
+    Check.that(notched(32) == true, "safeTop=32 → 判定有刘海")
+    Check.that(notched(38) == true, "safeTop=38 → 判定有刘海")
+    Check.that(gap(32) == 184, "有刘海 → 中间预留 184pt 给硬件凹槽，避免内容被遮")
+
+    // 边界：24 是阈值临界点（>=24 判有刘海）
+    Check.that(notched(23) == false, "safeTop=23 → 临界下沿，无刘海")
+    Check.that(notched(24) == true, "safeTop=24 → 临界上沿，有刘海")
+    Check.that(gap(23) == 8 && gap(24) == 184, "留白在 23/24 边界正确切换 8↔184")
+}
+
 Check.finish()

@@ -69,8 +69,24 @@ public final class DynamicIslandService: BaseFeatureService {
     /// True only when a physical notch exists (safe-area top >= 24pt).
     /// The idle slab reserves its 184pt centre gap for the hardware notch
     /// only in this case; on flat / external displays that gap is dead space.
+    /// 纯函数形式：一台机器只有一种屏幕，无法同时渲染两种刘海形态；
+    /// 抽出入参后，有刘海 / 无刘海 / 边界三种输入都能单元测试覆盖。
+    static func hasNotch(safeAreaTop: CGFloat) -> Bool {
+        safeAreaTop >= 24
+    }
+
     static var hasHardwareNotch: Bool {
-        (NSScreen.main?.safeAreaInsets.top ?? 0) >= 24
+        hasNotch(safeAreaTop: NSScreen.main?.safeAreaInsets.top ?? 0)
+    }
+
+    /// idle 翼条中间留白：真刘海为硬件凹槽预留 184pt；无刘海屏/外接屏
+    /// 收成 8pt 弹性间距，让内容紧凑居中、不留死空白。
+    static func idleCentreGap(safeAreaTop: CGFloat) -> CGFloat {
+        hasNotch(safeAreaTop: safeAreaTop) ? 184 : 8
+    }
+
+    static var idleCentreGap: CGFloat {
+        idleCentreGap(safeAreaTop: NSScreen.main?.safeAreaInsets.top ?? 0)
     }
 
     /// Thresholds for "show only when abnormal" idle diagnostics (P0).
