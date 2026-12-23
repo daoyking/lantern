@@ -32,6 +32,13 @@ public final class FeatureRuntime: ObservableObject {
         }
     }
 
+    /// Access the registered service instance for a feature (read-only).
+    /// Settings pages use this to bind to the exact instance the runtime owns
+    /// instead of constructing a second, out-of-sync service.
+    public func service(for feature: AppFeature) -> (any FeatureService)? {
+        services[feature]
+    }
+
     /// Unregister a feature and stop its service
     public func unregister(_ feature: AppFeature) {
         try? services[feature]?.stop()

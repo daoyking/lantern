@@ -119,12 +119,19 @@ enum ShellPage: String, CaseIterable, Identifiable {
     }
 
     /// 尚未接入的页面：进入后显示说明，而不是假的开关。
-    /// 原来的 6 个占位页（App 活动/文件进度/连续互通/镜子/Fractal/应用锁）
-    /// 已用公开 API 或已有真实服务补实，不再走占位分支。
+    /// 前 6 个占位页（App 活动/文件进度/连续互通/镜子/Fractal/应用锁）与
+    /// P0 的 5 个占位页（认证/附近共享/锁屏/音频/蓝牙）均已用公开 API
+    /// 或已有真实服务补实，不再走占位分支。
     var placeholderText: String? {
         switch self {
-        case .general:
-            return "通用设置正在整理中，当前可用的行为项见「概览」与对应功能页。"
+        case .shortcuts:
+            return "热键由「一圈即搜」等功能按需注册，暂未提供统一录制列表。"
+        case .hud:
+            return "音量/HUD 浮层由系统音量键与菜单动作触发，当前没有独立配置项。"
+        case .quickCommands:
+            return "快捷指令尚未接入 Apple Shortcuts；可用的即时动作见「概览」与菜单。"
+        case .enhance:
+            return "系统增强项已拆分到「窗口分区」「系统」等具体功能页，这里不再重复陈列。"
         default:
             return nil
         }
@@ -330,10 +337,16 @@ struct SettingsWindowView: View {
         case .mirror: LiveMirrorContent()
         case .fractal: LiveWindowOverviewContent()
         case .applock: LiveAppLockContent()
+        // ── P0：功能已在菜单真实实现，补齐设置页接线 ──
+        case .auth: LiveAuthContent()
+        case .nearby: LiveNearbyShareContent()
+        case .lockscreen: LiveLockScreenContent()
+        case .audio: LiveAudioContent()
+        case .bluetooth: LiveBluetoothContent()
         default:
             ShellPlaceholderPage(
                 title: page.title,
-                bodyText: page.placeholderText ?? "该页面在 NotchIsle 中对应独立功能，当前版本尚未提供可调项。"
+                bodyText: page.placeholderText ?? "该页面尚未提供可调项。"
             )
         }
     }

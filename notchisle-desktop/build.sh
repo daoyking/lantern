@@ -143,6 +143,7 @@ build() {
         Sources/NotchIsle/UI/Shell/ShellTheme.swift
         Sources/NotchIsle/UI/Shell/ShellComponents.swift
         Sources/NotchIsle/UI/Shell/SettingsLiveContent.swift
+        Sources/NotchIsle/UI/Shell/SettingsP0Content.swift
         Sources/NotchIsle/UI/Shell/SettingsWindowView.swift
         Sources/NotchIsle/UI/Shell/SettingsWindowController.swift
     )

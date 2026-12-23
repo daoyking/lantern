@@ -204,3 +204,24 @@ Blip（锁定）
 - `Tests/main.swift` 与 `Tests/NotchIsleTests/LanternTests.swift`：移除时间槽相关断言与默认值恢复代码
 
 全项目源码/测试/资源零残留，`plutil -lint` 通过；无 `AppFeature(rawValue:)` 反解，删除枚举 case 不影响旧配置解析。run-tests 1182/0（减少的 13 条为已删除的时间槽断言），build 0，产出 NotchIsle-0.2.0-13.dmg；完全重启后进程存活（PID 9560），近 3 分钟无崩溃报告。
+
+## 15. P0：补齐 5 个「功能已有、设置页为空」的页面
+
+设置窗口 35 页中原有 9 个占位页，其中 5 个对应的功能已在菜单真实实现，只是设置页缺 UI。本轮全部接线，设置页实装覆盖率由 26/35 提升至 31/35：
+
+| 页面 | 绑定服务 | 真实内容 |
+|---|---|---|
+| 认证 `auth` | `Permissions.shared` / `FaceIDService.shared` | 6 项系统 TCC 权限状态与请求入口；面容档案、上次核验时间、录入/验证/删除 |
+| 附近共享 `nearby` | `NearbyShareService.shared` | 本机名、ECDH P-256 + AES-GCM 加密说明、在线设备、待确认传输接受/拒绝、发送文本、最近收到、错误 |
+| 锁屏 `lockscreen` | `LockScreenWidgetsService.shared` | 开关、覆盖层状态、最近一次 CPU/MEM/NET/BAT 采样、公开 API 子集边界说明 |
+| 音频 `audio` | `SoundMixerService` / `PerAppAudioService.shared` / `SystemSoundsService.shared` | 主音量滑块与静音、默认输入设备选择、逐 App 静音、12 个系统提示音试听、系统声音设置入口 |
+| 蓝牙 `bluetooth` | `BluetoothRadarService.shared` | 开关、适配器状态、重新扫描、附近广播设备 RSSI 列表、macOS 27 API 边界说明 |
+
+配套改动：
+
+- `FeatureRuntime.swift`：新增 `service(for:)` 只读访问器，让设置页复用运行时已注册的服务实例（避免新建实例导致状态不同步，尤其 `SoundMixerService` 有三个按 feature 实例化的对象）
+- `SettingsP0Content.swift`：新增 5 个视图，统一通过 `shellRuntimeBinding(_:)` 走 `FeatureRuntime.toggle`，保证权限门槛与服务生命周期一致
+- `SettingsWindowView.swift`：`pageContent` 接入 5 个新视图；剩余 4 个占位页（`shortcuts` / `hud` / `quickCommands` / `enhance`）改为针对性说明文案
+- `build.sh`：源文件清单加入 `SettingsP0Content.swift`
+
+验证：run-tests 1182/0，build 0，产出 `NotchIsle-0.2.0-14.dmg`；安装后完全重启，进程存活（PID 89549），近 3 分钟无崩溃报告。
