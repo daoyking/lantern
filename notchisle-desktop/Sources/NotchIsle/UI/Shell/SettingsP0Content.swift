@@ -7,14 +7,6 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
-/// 把设置页开关直接接到 FeatureRuntime，保证权限门槛、服务生命周期与菜单状态一致。
-private func shellRuntimeBinding(_ feature: AppFeature) -> Binding<Bool> {
-    Binding(
-        get: { FeatureRuntime.shared.isActive(feature) },
-        set: { _ in FeatureRuntime.shared.toggle(feature) }
-    )
-}
-
 private func shellPermissionLabel(_ status: PermissionStatus) -> String {
     switch status {
     case .granted: return "已授权"

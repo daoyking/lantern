@@ -3,7 +3,6 @@
 import SwiftUI
 
 struct OnboardingView: View {
-    @AppStorage(DefaultsKey.onboarded.rawValue) private var hasOnboarded = false
     @State private var currentStep: Int = 0
     
     let totalSteps = 4

@@ -15,7 +15,12 @@ public final class ClipboardService: BaseFeatureService {
     public private(set) static var shared: ClipboardService?
 
     @Published public private(set) var history: [ClipboardItem] = []
-    private let maxHistorySize = 50
+
+    /// 由设置页「剪贴板 → 保留条数」驱动（notchisle_clipboard_max_items）。
+    public var maxHistorySize: Int {
+        let raw = UserDefaults.standard.integer(forKey: DefaultsKey.clipboardMaxItems.rawValue)
+        return (5...200).contains(raw) ? raw : 50
+    }
 
     /// History survives relaunches (JSON in defaults, capped like memory).
     public static let storageKey = "notchisle_clipboard_history"
@@ -123,7 +128,8 @@ public final class ClipboardService: BaseFeatureService {
     private func restoreHistory() {
         guard let data = UserDefaults.standard.data(forKey: Self.storageKey),
               let stored = try? JSONDecoder().decode([ClipboardItem].self, from: data) else { return }
-        history = stored
+        history = Array(stored.prefix(maxHistorySize))
+        if history.count != stored.count { persistHistory() }
     }
 }
 

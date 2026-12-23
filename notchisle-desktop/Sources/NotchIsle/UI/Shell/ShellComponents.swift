@@ -244,6 +244,17 @@ struct ShellSidebarRow: View {
     }
 }
 
+// MARK: - 运行时开关绑定
+
+/// 把设置页开关直接接到 FeatureRuntime，保证权限门槛、服务生命周期与菜单状态一致；
+/// 避免 `@AppStorage(featureEnabledKey(...))` 只写 UserDefaults 却不启停服务。
+func shellRuntimeBinding(_ feature: AppFeature) -> Binding<Bool> {
+    Binding(
+        get: { FeatureRuntime.shared.isActive(feature) },
+        set: { _ in FeatureRuntime.shared.toggle(feature) }
+    )
+}
+
 // MARK: - 空状态页
 
 struct ShellPlaceholderPage: View {

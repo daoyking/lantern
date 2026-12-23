@@ -225,3 +225,27 @@ Blip（锁定）
 - `build.sh`：源文件清单加入 `SettingsP0Content.swift`
 
 验证：run-tests 1182/0，build 0，产出 `NotchIsle-0.2.0-14.dmg`；安装后完全重启，进程存活（PID 89549），近 3 分钟无崩溃报告。
+
+## 16. 清理重复注册 + 全量 @AppStorage 消费点审计
+
+对全项目 `@AppStorage` 声明、`DefaultsKey` 键与 `runtime.register` 做逐项闭环审计。
+
+### 16.1 重复注册清理
+
+- `AppDelegate.swift`：删除 `.processKiller` / `.fileShredder` 在前段无 binding 的注册（后段带 binding 的注册有效），另删掉 `.geminiScreenFrames` 在槽位循环中的重复项。全项目注册数与唯一 feature 数一致，零重复。
+
+### 16.2 审计发现的失效项与修复
+
+| 问题 | 修复 |
+|---|---|
+| `clipboardMaxItems` 只写 UserDefaults，`ClipboardService.maxHistorySize` 硬编码 50 | `ClipboardService.maxHistorySize` 改为读取键（5...200 范围校验，默认 50），`restoreHistory` 按上限截断并回写 |
+| `monitorRefreshInterval` 只写 UserDefaults，`DynamicIslandService` 定时 1s 写死 | 新增 `monitorRefreshInterval` 静态属性（1...10 秒，默认 1s），0.25s 心跳按到达间隔才采样 |
+| `clipboardSyncEnabled` 孤儿键，无任何消费者 | 从 `DefaultsKey` 删除；「跨设备同步」开关改绑 `shellRuntimeBinding(.syncClipboardAcrossDevices)`（真实 iCloud KVS 服务）并修正说明文案 |
+| `islandShowDate` 无消费者（日期硬显示） | `DynamicIslandView` 中日期文本受 `showDate` 条件控制，与小组件页开关闭环 |
+| 5 个功能开关（`clipboardHistory` / `focusMode` / `windowSnap` / `notesCapture` / `fileShelf`）及 `SettingsLiveContent` 的 `nearbyShare` / `faceID` 仅写 `featureEnabledKey(...)`，不驱动服务启停 | 全部改绑 `shellRuntimeBinding(_:)`（移到 `ShellComponents.swift` 供两个视图文件共用），走 `FeatureRuntime.toggle`，保留权限门槛与服务生命周期；删除 `LiveContinuityContent.onAppear` 的重复 `try? nearby.start()` |
+| `OnboardingView.hasOnboarded` 声明后零使用 | 删除死声明 |
+| 默认值与运行时不一致（`clipboardMaxItems=30`、`monitorInterval=2`、`showBattery=false`、`showCPU=false`） | 统一为 50 / 1 / true / true（与 `DynamicIslandView`、`DynamicIslandService.slotEnabled`、`ClipboardService` 一致） |
+
+审计终态：全项目 `@AppStorage` 声明 0 个零使用变量，所有 `DefaultsKey` 均有真实消费者或已删除。
+
+验证：run-tests 1182/0，build 0，产出 `NotchIsle-0.2.0-15.dmg`；安装后完全重启，进程存活（PID 23267），近 5 分钟无崩溃报告。

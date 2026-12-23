@@ -450,15 +450,29 @@ public final class DynamicIslandService: BaseFeatureService {
 
     // MARK: - Telemetry (all values genuine)
 
+    /// 面板刷新间隔（秒），由设置页「通用 → 面板刷新间隔」驱动。
+    /// 未设置时保持原有 1 秒节奏；0.25 秒心跳仅在到达间隔时才真正采样。
+    public static var monitorRefreshInterval: TimeInterval {
+        let raw = UserDefaults.standard.double(forKey: DefaultsKey.monitorRefreshInterval.rawValue)
+        return (1...10).contains(raw) ? raw : 1.0
+    }
+    private var lastRefreshAt: Date = .distantPast
+
     private func startTimer() {
         guard timer == nil else { return }
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            self?.tickRefresh()
         }
     }
 
+    private func tickRefresh() {
+        guard Date().timeIntervalSince(lastRefreshAt) >= Self.monitorRefreshInterval else { return }
+        refresh()
+    }
+
     private func refresh() {
+        lastRefreshAt = Date()
         let s = metrics.snapshot()
         cpuPercent = s.cpuUsage
         memoryPercent = s.memoryPressure

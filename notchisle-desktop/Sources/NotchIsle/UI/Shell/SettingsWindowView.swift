@@ -151,28 +151,22 @@ struct SettingsWindowView: View {
     @AppStorage(DefaultsKey.islandHoverExpandEnabled.rawValue) private var islandHoverExpand = true
     @AppStorage(DefaultsKey.islandHoverExpandDelay.rawValue) private var islandHoverDelay: Double = 0.18
     @AppStorage(DefaultsKey.islandNoExpandWhenLocked.rawValue) private var noExpandWhenLocked = true
-    @AppStorage(DefaultsKey.clipboardMaxItems.rawValue) private var clipboardMaxItems = 30
-    @AppStorage(DefaultsKey.clipboardSyncEnabled.rawValue) private var clipboardSync = false
-    @AppStorage(DefaultsKey.monitorRefreshInterval.rawValue) private var monitorInterval = 2
+    @AppStorage(DefaultsKey.clipboardMaxItems.rawValue) private var clipboardMaxItems = 50
+    @AppStorage(DefaultsKey.monitorRefreshInterval.rawValue) private var monitorInterval = 1
 
     @AppStorage(DefaultsKey.islandShowMusic.rawValue) private var showMusic = false
     @AppStorage(DefaultsKey.islandShowWeather.rawValue) private var showWeather = true
     @AppStorage(DefaultsKey.islandShowSports.rawValue) private var showSports = false
     @AppStorage(DefaultsKey.islandShowFinance.rawValue) private var showFinance = false
-    @AppStorage(DefaultsKey.islandShowBattery.rawValue) private var showBattery = false
+    // 与 DynamicIslandView / DynamicIslandService.slotEnabled 的默认态保持一致
+    @AppStorage(DefaultsKey.islandShowBattery.rawValue) private var showBattery = true
     @AppStorage(DefaultsKey.islandShowVolume.rawValue) private var showVolume = false
-    @AppStorage(DefaultsKey.islandShowCPU.rawValue) private var showCPU = false
-    @AppStorage(DefaultsKey.islandShowMemory.rawValue) private var showMemory = false
-    @AppStorage(DefaultsKey.islandShowNetwork.rawValue) private var showNetwork = false
+    @AppStorage(DefaultsKey.islandShowCPU.rawValue) private var showCPU = true
+    @AppStorage(DefaultsKey.islandShowMemory.rawValue) private var showMemory = true
+    @AppStorage(DefaultsKey.islandShowNetwork.rawValue) private var showNetwork = true
     @AppStorage(DefaultsKey.islandShowNextEvent.rawValue) private var showNextEvent = false
     @AppStorage(DefaultsKey.islandShowDate.rawValue) private var showDate = false
     @AppStorage(DefaultsKey.islandShowGemini.rawValue) private var showGemini = false
-
-    @AppStorage(DefaultsKey.featureEnabledKey("focusMode")) private var focusEnabled = true
-    @AppStorage(DefaultsKey.featureEnabledKey("windowSnap")) private var snapEnabled = true
-    @AppStorage(DefaultsKey.featureEnabledKey("notesCapture")) private var notesEnabled = true
-    @AppStorage(DefaultsKey.featureEnabledKey("fileShelf")) private var fileShelfEnabled = true
-    @AppStorage(DefaultsKey.featureEnabledKey("clipboardHistory")) private var clipboardEnabled = true
 
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var update = UpdateChecker.shared
@@ -566,11 +560,11 @@ struct SettingsWindowView: View {
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
                     ShellToggleRow(title: "启用剪贴板历史", desc: "在面板中保留最近复制的内容。",
-                                   isOn: $clipboardEnabled)
+                                   isOn: shellRuntimeBinding(.clipboardHistory))
                     ShellStepperRow(title: "保留条数", desc: "超出后自动丢弃最旧的记录。",
                                     value: $clipboardMaxItems, range: 5...200, unit: "条")
-                    ShellToggleRow(title: "跨设备同步", desc: "通过附近共享在你的设备间同步剪贴板。",
-                                   isOn: $clipboardSync, showDivider: false)
+                    ShellToggleRow(title: "跨设备同步", desc: "通过 iCloud 键值存储在你的设备间同步剪贴板。",
+                                   isOn: shellRuntimeBinding(.syncClipboardAcrossDevices), showDivider: false)
                 }
                 .padding(.horizontal, 16)
             }
@@ -628,7 +622,7 @@ struct SettingsWindowView: View {
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
                     ShellToggleRow(title: "启用专注时段", desc: "专注进行时在舞台右侧显示剩余时间。",
-                                   isOn: $focusEnabled)
+                                   isOn: shellRuntimeBinding(.focusMode))
                 }
                 .padding(.horizontal, 16)
             }
@@ -644,7 +638,7 @@ struct SettingsWindowView: View {
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
                     ShellToggleRow(title: "启用窗口分区", desc: "拖动窗口到边缘时显示吸附预览。",
-                                   isOn: $snapEnabled)
+                                   isOn: shellRuntimeBinding(.windowSnap))
                 }
                 .padding(.horizontal, 16)
             }
@@ -728,7 +722,7 @@ struct SettingsWindowView: View {
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
                     ShellToggleRow(title: "启用便笺", desc: "在刘海栏点击便笺图标即可新建或查看。",
-                                   isOn: $notesEnabled, showDivider: false)
+                                   isOn: shellRuntimeBinding(.notesCapture), showDivider: false)
                 }
                 .padding(.horizontal, 16)
             }
@@ -744,7 +738,7 @@ struct SettingsWindowView: View {
             ShellCard(padding: 0) {
                 VStack(spacing: 0) {
                     ShellToggleRow(title: "启用文件暂存架", desc: "拖入文件后在刘海栏显示数量，点击展开。",
-                                   isOn: $fileShelfEnabled, showDivider: false)
+                                   isOn: shellRuntimeBinding(.fileShelf), showDivider: false)
                 }
                 .padding(.horizontal, 16)
             }

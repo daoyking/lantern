@@ -794,9 +794,11 @@ struct DynamicIslandFace: View {
             Text(Self.timeFormatter.string(from: service.now))
                 .font(.system(size: 26, weight: .medium, design: .rounded))
                 .foregroundColor(.white)
-            Text(Self.dateFormatter.string(from: service.now))
-                .font(.system(size: 11))
-                .foregroundColor(.white.opacity(0.55))
+            if showDate {
+                Text(Self.dateFormatter.string(from: service.now))
+                    .font(.system(size: 11))
+                    .foregroundColor(.white.opacity(0.55))
+            }
         }
     }
 

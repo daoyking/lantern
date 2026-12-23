@@ -335,8 +335,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          binding: {})
 
         // Tools: process killer / shredder / color picker / port control.
-        runtime.register(.processKiller, service: ProcessKillerService(feature: .processKiller), binding: {})
-        runtime.register(.fileShredder, service: FileShredderService(feature: .fileShredder), binding: {})
         runtime.register(.portControl, service: PreferenceToggleService(
             feature: .portControl,
             on: { _ = PortControlService.openNetworkSettings() },
@@ -495,19 +493,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             on: { UserDefaults.standard.set(true, forKey: DefaultsKey.islandShowBattery.rawValue) },
             off: { UserDefaults.standard.set(false, forKey: DefaultsKey.islandShowBattery.rawValue) }
         ), binding: {})
-        for (feature, key, onByDefault) in [
-            (AppFeature.dynamicIslandShowVolume, DefaultsKey.islandShowVolume, false),
-            (AppFeature.dynamicIslandShowDate, DefaultsKey.islandShowDate, false),
-            (AppFeature.dynamicIslandShowMemory, DefaultsKey.islandShowMemory, true),
-            (AppFeature.dynamicIslandShowNetwork, DefaultsKey.islandShowNetwork, true),
-            (AppFeature.dynamicIslandShowWeather, DefaultsKey.islandShowWeather, true),
-            (AppFeature.dynamicIslandShowMusic, DefaultsKey.islandShowMusic, false),
-            (AppFeature.dynamicIslandShowNextEvent, DefaultsKey.islandShowNextEvent, false),
-            (AppFeature.dynamicIslandShowGemini, DefaultsKey.islandShowGemini, false),
-            (AppFeature.dynamicIslandShowSports, DefaultsKey.islandShowSports, false),
-            (AppFeature.dynamicIslandShowFinance, DefaultsKey.islandShowFinance, false),
-            (AppFeature.geminiScreenFrames, DefaultsKey.geminiScreenFrames, false),
-            (AppFeature.geminiScreenFrames, DefaultsKey.geminiScreenFrames, false),
+        for (feature, key) in [
+            (AppFeature.dynamicIslandShowVolume, DefaultsKey.islandShowVolume),
+            (AppFeature.dynamicIslandShowDate, DefaultsKey.islandShowDate),
+            (AppFeature.dynamicIslandShowMemory, DefaultsKey.islandShowMemory),
+            (AppFeature.dynamicIslandShowNetwork, DefaultsKey.islandShowNetwork),
+            (AppFeature.dynamicIslandShowWeather, DefaultsKey.islandShowWeather),
+            (AppFeature.dynamicIslandShowMusic, DefaultsKey.islandShowMusic),
+            (AppFeature.dynamicIslandShowNextEvent, DefaultsKey.islandShowNextEvent),
+            (AppFeature.dynamicIslandShowGemini, DefaultsKey.islandShowGemini),
+            (AppFeature.dynamicIslandShowSports, DefaultsKey.islandShowSports),
+            (AppFeature.dynamicIslandShowFinance, DefaultsKey.islandShowFinance),
+            (AppFeature.geminiScreenFrames, DefaultsKey.geminiScreenFrames),
         ] {
             runtime.register(feature, service: PreferenceToggleService(
                 feature: feature,

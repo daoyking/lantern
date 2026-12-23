@@ -190,7 +190,7 @@ struct LiveFileProgressContent: View {
 
 struct LiveContinuityContent: View {
     @ObservedObject private var nearby = NearbyShareService.shared
-    @AppStorage(DefaultsKey.featureEnabledKey("nearbyShare")) private var nearbyEnabled = false
+    @ObservedObject private var runtime = FeatureRuntime.shared
     @State private var shareText = ""
 
     var body: some View {
@@ -204,8 +204,8 @@ struct LiveContinuityContent: View {
                 VStack(spacing: 0) {
                     ShellToggleRow(
                         title: "启用附近接力",
-                        desc: nearbyEnabled ? "正在广播与扫描附近的 NotchIsle 设备。" : "开启后在本机局域网广播服务。",
-                        isOn: $nearbyEnabled
+                        desc: runtime.isActive(.nearbyShare) ? "正在广播与扫描附近的 NotchIsle 设备。" : "开启后在本机局域网广播服务。",
+                        isOn: shellRuntimeBinding(.nearbyShare)
                     )
                     HStack(spacing: 8) {
                         TextField("要发送的文本…", text: $shareText)
@@ -232,7 +232,7 @@ struct LiveContinuityContent: View {
                         HStack(spacing: 8) {
                             Image(systemName: "antenna.radiowaves.left.and.right")
                                 .foregroundStyle(Color.shellTextTertiary)
-                            Text(nearbyEnabled ? "正在扫描…" : "开启接力后开始扫描。")
+                            Text(runtime.isActive(.nearbyShare) ? "正在扫描…" : "开启接力后开始扫描。")
                                 .font(.system(size: 12)).foregroundStyle(Color.shellTextSecondary)
                         }
                         .padding(.horizontal, 16)
@@ -257,7 +257,6 @@ struct LiveContinuityContent: View {
 
             ShellNote(icon: "info.circle", text: "完整的 Apple Handoff / 通用剪贴板依赖 iCloud 与私有框架，公开 API 无法实现。这里提供的是 NotchIsle 设备间基于 Bonjour 的真实局域网接力。")
         }
-        .onAppear { if nearbyEnabled { try? nearby.start() } }
     }
 }
 
@@ -442,7 +441,7 @@ struct LiveWindowOverviewContent: View {
 // MARK: - 6. 应用锁
 
 struct LiveAppLockContent: View {
-    @AppStorage(DefaultsKey.featureEnabledKey("faceID")) private var faceLockEnabled = false
+    @ObservedObject private var runtime = FeatureRuntime.shared
     @ObservedObject private var face = FaceIDService.shared
     @State private var hasProfile = false
     @State private var statusMessage: String?
@@ -460,10 +459,10 @@ struct LiveAppLockContent: View {
                 VStack(spacing: 0) {
                     ShellToggleRow(
                         title: "面板面容锁",
-                        desc: faceLockEnabled
+                        desc: runtime.isActive(.faceID)
                             ? "打开面板时需通过面容核验（有短暂宽限避免重复验证）。"
                             : "开启后，打开面板前需要面容核验。",
-                        isOn: $faceLockEnabled
+                        isOn: shellRuntimeBinding(.faceID)
                     )
                     ShellRow(title: "面容档案", desc: hasProfile
                         ? "已录入面容，核验在本机完成。" : "尚未录入，请先录入后再开启面板锁。") {

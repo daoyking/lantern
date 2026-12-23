@@ -26,9 +26,9 @@ public enum DefaultsKey: String {
     
     // MARK: - Clipboard
     case clipboardMaxItems = "notchisle_clipboard_max_items"
-    case clipboardSyncEnabled = "notchisle_clipboard_sync_enabled"
-    
+
     // MARK: - Monitor
+    /// 单位：秒（沿用旧 key 名，避免破坏已有配置）。
     case monitorRefreshInterval = "notchisle_monitor_refresh_ms"
     
     // MARK: - Mouse/Scroll
