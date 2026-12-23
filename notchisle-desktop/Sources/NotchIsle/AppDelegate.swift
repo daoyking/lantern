@@ -497,7 +497,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ), binding: {})
         for (feature, key, onByDefault) in [
             (AppFeature.dynamicIslandShowVolume, DefaultsKey.islandShowVolume, false),
-            (AppFeature.dynamicIslandShowTime, DefaultsKey.islandShowTime, true),
             (AppFeature.dynamicIslandShowDate, DefaultsKey.islandShowDate, false),
             (AppFeature.dynamicIslandShowMemory, DefaultsKey.islandShowMemory, true),
             (AppFeature.dynamicIslandShowNetwork, DefaultsKey.islandShowNetwork, true),

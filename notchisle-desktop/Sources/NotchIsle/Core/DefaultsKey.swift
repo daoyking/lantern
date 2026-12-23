@@ -44,7 +44,6 @@ public enum DefaultsKey: String {
     case islandShowCPU = "notchisle_island_show_cpu"
     case islandShowBattery = "notchisle_island_show_battery"
     case islandShowVolume = "notchisle_island_show_volume"
-    case islandShowTime = "notchisle_island_show_time"
     case islandShowDate = "notchisle_island_show_date"
     case islandShowMemory = "notchisle_island_show_memory"
     case islandShowNetwork = "notchisle_island_show_network"

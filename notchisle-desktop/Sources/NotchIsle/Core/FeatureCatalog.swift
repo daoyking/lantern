@@ -467,11 +467,6 @@ public final class FeatureCatalog {
             displayPriority: 4,
             implementation: .native
         )
-        map[.dynamicIslandShowTime] = FeatureMetadata(
-            installedByDefault: true,
-            displayPriority: 5,
-            implementation: .native
-        )
         map[.dynamicIslandShowDate] = FeatureMetadata(
             installedByDefault: true,
             displayPriority: 6,

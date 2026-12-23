@@ -187,6 +187,20 @@ Blip（锁定）
 - 设置页删除「时间」开关；「电量」开关描述改为「展开面板与刘海栏显示电量（菜单栏也有，不常驻刘海）」
 - idle 现在只展示**菜单栏没有、一瞥即得**的独有信息：天气温度（常驻）+ CPU/内存/网速越界（情境）+ 活动 chip（日程/专注/计时器）
 - 时间保留在展开面板 hero 时钟（`clockHero`，无条件显示）；电量保留在展开态 chipRow 与 icon 栏
-- `DefaultsKey.islandShowTime` 保留兼容旧配置（AppDelegate feature 注册与测试引用），不再有 UI 入口
+- `DefaultsKey.islandShowTime` 当时暂留兼容；随后在第 14 节彻底清除
 
 实机截图验证（外接屏 2560×1440）：重启后 idle 左翼为日程活动 chip「00:00 冬至」、右翼为天气「7°」，时间/电量无重复。run-tests 1195/0，build 0，产出 NotchIsle-0.2.0-12.dmg，安装后进程存活（PID 2550）无崩溃。
+
+## 14. 彻底清除时间开关的 feature 注册
+
+用户要求「菜单里的时间开关也彻底去掉，清一轮 feature 注册」。上一轮暂留的 `dynamicIslandShowTime` 现已全链路删除，不留兼容残留：
+
+- `AppDelegate.swift`：移除 `AppFeature.dynamicIslandShowTime` 的 feature 注册项（菜单不再生成该开关）
+- `AppFeature.swift`：删除 case、`.dynamicIsland` 组归属、name / desc 本地化 key
+- `FeatureCatalog.swift`：删除对应 `FeatureMetadata`
+- `DefaultsKey.swift`：删除 `islandShowTime` 键
+- `SettingsWindowView.swift`：删除残留的 `@AppStorage showTime`
+- `Resources/zh-Hans.lproj/Localizable.strings`：删除 `feature.dynamicIslandShowTime.name/desc`
+- `Tests/main.swift` 与 `Tests/NotchIsleTests/LanternTests.swift`：移除时间槽相关断言与默认值恢复代码
+
+全项目源码/测试/资源零残留，`plutil -lint` 通过；无 `AppFeature(rawValue:)` 反解，删除枚举 case 不影响旧配置解析。run-tests 1182/0（减少的 13 条为已删除的时间槽断言），build 0，产出 NotchIsle-0.2.0-13.dmg；完全重启后进程存活（PID 9560），近 3 分钟无崩溃报告。

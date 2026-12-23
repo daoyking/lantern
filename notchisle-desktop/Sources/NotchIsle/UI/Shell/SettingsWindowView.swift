@@ -158,7 +158,6 @@ struct SettingsWindowView: View {
     @AppStorage(DefaultsKey.islandShowMemory.rawValue) private var showMemory = false
     @AppStorage(DefaultsKey.islandShowNetwork.rawValue) private var showNetwork = false
     @AppStorage(DefaultsKey.islandShowNextEvent.rawValue) private var showNextEvent = false
-    @AppStorage(DefaultsKey.islandShowTime.rawValue) private var showTime = false
     @AppStorage(DefaultsKey.islandShowDate.rawValue) private var showDate = false
     @AppStorage(DefaultsKey.islandShowGemini.rawValue) private var showGemini = false
 

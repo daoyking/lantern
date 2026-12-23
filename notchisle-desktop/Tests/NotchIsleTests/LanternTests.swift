@@ -97,7 +97,7 @@ final class LanternTests: XCTestCase {
     /// in the dynamicIsland group so the panel can switch it.
     func testIslandSlotFeaturesAreStatefulToggles() {
         let slots: [AppFeature] = [
-            .dynamicIslandShowVolume, .dynamicIslandShowTime, .dynamicIslandShowDate,
+            .dynamicIslandShowVolume, .dynamicIslandShowDate,
             .dynamicIslandShowMemory, .dynamicIslandShowNetwork, .dynamicIslandShowWeather,
         ]
         for slot in slots {
